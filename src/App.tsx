@@ -4,10 +4,10 @@ import {
   Home as HomeIcon,
   Loader2,
   Plus,
-  Receipt,
   Settings as SettingsIcon,
   Users,
 } from 'lucide-react';
+import appIcon from './assets/app-icon.png';
 import { auth } from './lib/firebase';
 import {
   deleteReceiptSplit,
@@ -177,9 +177,11 @@ function ChopSteaksApp() {
     return (
       <div className="min-h-screen bg-[#F3FBF7] dark:bg-[#0D1311] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <span className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
-            <Receipt className="w-6 h-6" />
-          </span>
+          <img
+            src={appIcon}
+            alt="ChopSteaks"
+            className="w-12 h-12 rounded-2xl shadow-md shadow-emerald-900/20 object-cover"
+          />
           <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
         </div>
       </div>
@@ -241,9 +243,9 @@ function ChopSteaksApp() {
           type="button"
           onClick={() => setRoute({ view: 'home' })}
           aria-label="ChopSteaks Home"
-          className="w-11 h-11 rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20 flex items-center justify-center mb-8 cursor-pointer hover:bg-emerald-700 transition-colors"
+          className="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-emerald-900/20 flex items-center justify-center mb-8 cursor-pointer hover:scale-105 transition-transform"
         >
-          <Receipt className="w-5 h-5" />
+          <img src={appIcon} alt="" className="w-full h-full object-cover" />
         </button>
 
         <nav className="flex flex-col items-center gap-3 w-full px-2">

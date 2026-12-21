@@ -4,10 +4,10 @@ import {
   Camera,
   CheckCircle2,
   Loader2,
-  Receipt,
   Sparkles,
 } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
+import appIcon from '../assets/app-icon.png';
 
 export function LandingScreen() {
   const [signingIn, setSigningIn] = useState(false);
@@ -38,9 +38,11 @@ export function LandingScreen() {
       <div className="relative z-10 w-full max-w-[540px] flex flex-col items-center text-center">
         {/* Brand lockup */}
         <div className="inline-flex items-center gap-2.5 mb-7">
-          <span className="w-11 h-11 rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20 flex items-center justify-center">
-            <Receipt className="w-5 h-5" />
-          </span>
+          <img
+            src={appIcon}
+            alt="ChopSteaks"
+            className="w-11 h-11 rounded-2xl shadow-md shadow-emerald-900/20 object-cover"
+          />
           <span className="font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
             ChopSteaks
           </span>

@@ -58,19 +58,9 @@ export function HomeScreen({
     <div className="space-y-6 pb-24 md:pb-12">
       {/* Top Bar */}
       <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white inline-flex items-center justify-center shrink-0">
-              <Receipt className="w-4 h-4" />
-            </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              ChopSteaks
-            </span>
-          </div>
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 truncate">
-            Welcome back, {firstName}
-          </h1>
-        </div>
+        <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 min-w-0 truncate">
+          Welcome back, {firstName}
+        </h1>
 
         <button
           type="button"
