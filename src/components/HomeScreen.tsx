@@ -21,6 +21,7 @@ import {
   hashToColorIndex,
 } from '../lib/math';
 import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
+import appIcon from '../assets/app-icon.png';
 
 interface HomeScreenProps {
   profile: UserProfile;
@@ -60,9 +61,11 @@ export function HomeScreen({
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white inline-flex items-center justify-center shrink-0">
-              <Receipt className="w-4 h-4" />
-            </span>
+            <img
+              src={appIcon}
+              alt="ChopSteaks"
+              className="w-8 h-8 rounded-xl shadow-sm object-cover shrink-0"
+            />
             <span className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               ChopSteaks
             </span>
