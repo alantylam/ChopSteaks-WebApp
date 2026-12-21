@@ -1,0 +1,461 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 10 && code.matches('^[A-Z0-9]{6,10}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['$', '€', '£', '¥', 'C$', 'A$'];
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in ['Trip', 'Dining', 'Home', 'Groceries', 'Event', 'Other'];
+    }
+
+    function isValidTipPreset(val) {
+      return val is int && val in [0, 10, 15, 18, 20];
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'photoURL',
+        'darkMode',
+        'billDisplayName',
+        'defaultCurrency',
+        'defaultTipPercent',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'photoURL',
+        'darkMode',
+        'billDisplayName',
+        'defaultCurrency',
+        'defaultTipPercent',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string && data.email.size() <= 254
+      && data.photoURL is string && data.photoURL.size() <= 600
+      && data.darkMode is bool
+      && data.billDisplayName is string && data.billDisplayName.size() >= 1 && data.billDisplayName.size() <= 60
+      && isValidCurrency(data.defaultCurrency)
+      && isValidTipPreset(data.defaultTipPercent)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSplit(data) {
+      return data.keys().hasAll([
+        'ownerUid',
+        'title',
+        'currency',
+        'status',
+        'participants',
+        'items',
+        'taxCents',
+        'tipCents',
+        'tipPercent',
+        'paidById',
+        'totalCents',
+        'groupId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid',
+        'title',
+        'currency',
+        'status',
+        'participants',
+        'items',
+        'taxCents',
+        'tipCents',
+        'tipPercent',
+        'paidById',
+        'totalCents',
+        'groupId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerUid)
+      && data.ownerUid == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && isValidCurrency(data.currency)
+      && data.status is string && data.status in ['open', 'settled']
+      && data.participants is list
+      && data.participants.size() >= 1 && data.participants.size() <= 20
+      && data.participants[0] is map
+      && data.items is list
+      && data.items.size() <= 100
+      && (data.items.size() == 0 || data.items[0] is map)
+      && data.taxCents is int && data.taxCents >= 0 && data.taxCents <= 100000000
+      && data.tipCents is int && data.tipCents >= 0 && data.tipCents <= 100000000
+      && data.tipPercent is int && data.tipPercent >= -1 && data.tipPercent <= 100
+      && data.paidById is string && data.paidById.size() >= 1 && data.paidById.size() <= 64
+      && data.totalCents is int && data.totalCents >= 0 && data.totalCents <= 200000000
+      && data.groupId is string && data.groupId.size() <= 128
+      && (data.groupId == '' || isValidId(data.groupId))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll([
+        'name',
+        'category',
+        'currency',
+        'ownerUid',
+        'memberUids',
+        'members',
+        'inviteCode',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name',
+        'category',
+        'currency',
+        'ownerUid',
+        'memberUids',
+        'members',
+        'inviteCode',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && isValidCategory(data.category)
+      && isValidCurrency(data.currency)
+      && isValidId(data.ownerUid)
+      && data.memberUids is list
+      && data.memberUids.size() >= 1 && data.memberUids.size() <= 25
+      && data.memberUids[0] is string
+      && data.ownerUid in data.memberUids
+      && data.members is list
+      && data.members.size() >= 1 && data.members.size() <= 30
+      && data.members[0] is map
+      && isValidInviteCode(data.inviteCode)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, groupId) {
+      return data.keys().hasAll([
+        'groupId',
+        'description',
+        'amountCents',
+        'paidByMemberId',
+        'isSettlement',
+        'splitMode',
+        'shares',
+        'createdByUid',
+        'linkedSplitId',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'groupId',
+        'description',
+        'amountCents',
+        'paidByMemberId',
+        'isSettlement',
+        'splitMode',
+        'shares',
+        'createdByUid',
+        'linkedSplitId',
+        'createdAt'
+      ])
+      && data.groupId == groupId
+      && data.description is string && data.description.size() >= 1 && data.description.size() <= 140
+      && data.amountCents is int && data.amountCents >= 1 && data.amountCents <= 1000000000
+      && data.paidByMemberId is string && data.paidByMemberId.size() >= 1 && data.paidByMemberId.size() <= 64
+      && data.isSettlement is bool
+      && data.splitMode is string && data.splitMode in ['equal', 'exact', 'percent', 'itemized', 'settlement']
+      && data.shares is map && data.shares.size() >= 1 && data.shares.size() <= 30
+      && isValidId(data.createdByUid)
+      && data.createdByUid == request.auth.uid
+      && data.linkedSplitId is string && data.linkedSplitId.size() <= 128
+      && (data.linkedSplitId == '' || isValidId(data.linkedSplitId))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidInviteCodeDoc(data) {
+      return data.keys().hasAll(['groupId', 'groupName', 'createdByUid', 'createdAt'])
+      && data.keys().hasOnly(['groupId', 'groupName', 'createdByUid', 'createdAt'])
+      && isValidId(data.groupId)
+      && data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80
+      && isValidId(data.createdByUid)
+      && data.createdByUid == request.auth.uid
+      && data.createdAt is timestamp;
+    }
+
+    // Master Gate helper for group membership
+    function isGroupMember(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId))
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids;
+    }
+
+    // =========================================================================
+    // 1. User Profiles (/users/{userId}) - Strict PII Owner Isolation
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'darkMode',
+          'billDisplayName',
+          'defaultCurrency',
+          'defaultTipPercent',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // =========================================================================
+    // 2. Receipt Splits (/splits/{splitId}) - Owner Scoped
+    // =========================================================================
+    match /splits/{splitId} {
+      allow get: if isVerifiedUser()
+        && isValidId(splitId)
+        && existing().ownerUid == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(splitId)
+        && isValidSplit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().groupId == '' || isGroupMember(incoming().groupId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(splitId)
+        && isValidSplit(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (incoming().groupId == '' || incoming().groupId == existing().groupId || isGroupMember(incoming().groupId))
+        && (
+          // Action A: Toggle open/settled status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          // Action B: Full split edit
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'currency',
+            'status',
+            'participants',
+            'items',
+            'taxCents',
+            'tipCents',
+            'tipPercent',
+            'paidById',
+            'totalCents',
+            'groupId',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(splitId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    // =========================================================================
+    // 3. Shared Groups (/groups/{groupId}) - Multi-User Member Scoped
+    // =========================================================================
+    match /groups/{groupId} {
+      allow get: if isVerifiedUser()
+        && isValidId(groupId)
+        && request.auth.uid in existing().memberUids;
+
+      allow list: if isVerifiedUser()
+        && request.auth.uid in existing().memberUids;
+
+      allow create: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidGroup(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().memberUids.size() == 1
+        && request.auth.uid in incoming().memberUids
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/inviteCodes/$(incoming().inviteCode));
+
+      allow update: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidGroup(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Join group via valid invite code
+          (
+            !(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().members.size() == existing().members.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt'])
+            && exists(/databases/$(database)/documents/inviteCodes/$(existing().inviteCode))
+          )
+          // Action B: Non-owner leaves group
+          || (
+            request.auth.uid in existing().memberUids
+            && request.auth.uid != existing().ownerUid
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt'])
+          )
+          // Action C: Owner leaves group and transfers ownership to another remaining member
+          || (
+            request.auth.uid == existing().ownerUid
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().ownerUid != existing().ownerUid
+            && incoming().ownerUid in incoming().memberUids
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'memberUids', 'members', 'updatedAt'])
+          )
+          // Action D: Member adds manual member or touches group updatedAt
+          || (
+            request.auth.uid in existing().memberUids
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().memberUids == existing().memberUids
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+            )
+          )
+          // Action E: Owner edits group metadata
+          || (
+            request.auth.uid == existing().ownerUid
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().memberUids == existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'currency', 'members', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(groupId)
+        && existing().ownerUid == request.auth.uid;
+
+      // =======================================================================
+      // 3a. Group Expenses Subcollection (/groups/{groupId}/expenses/{expenseId})
+      // =======================================================================
+      match /expenses/{expenseId} {
+        allow get: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(expenseId)
+          && isGroupMember(groupId);
+
+        allow list: if isVerifiedUser()
+          && isValidId(groupId)
+          && isGroupMember(groupId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), groupId)
+          && incoming().createdAt == request.time
+          && isGroupMember(groupId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(expenseId)
+          && isGroupMember(groupId);
+      }
+    }
+
+    // =========================================================================
+    // 4. Invite Codes (/inviteCodes/{code}) - Exact Lookup Only, Zero PII
+    // =========================================================================
+    match /inviteCodes/{code} {
+      allow get: if isVerifiedUser() && isValidInviteCode(code);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidInviteCode(code)
+        && isValidInviteCodeDoc(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/groups/$(incoming().groupId));
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidInviteCode(code)
+        && (
+          existing().createdByUid == request.auth.uid
+          || (
+            exists(/databases/$(database)/documents/groups/$(existing().groupId))
+            && get(/databases/$(database)/documents/groups/$(existing().groupId)).data.ownerUid == request.auth.uid
+          )
+        );
+    }
+  }
+}

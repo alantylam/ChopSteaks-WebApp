@@ -1,0 +1,6 @@
+{
+  "name": "ChopSteaks",
+  "description": "Split receipts in seconds. Keep group trips fair to the cent.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

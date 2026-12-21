@@ -1,0 +1,360 @@
+import type {
+  CurrencySymbol,
+  ExpenseGroup,
+  GroupExpense,
+  GroupMember,
+  MemberBalance,
+  PersonSplitBreakdown,
+  ReceiptItem,
+  ReceiptSplit,
+  SettlementTransfer,
+  SplitCalculationResult,
+  SplitParticipant,
+} from '../types/chopsteaks';
+
+export function generateId(prefix = 'id'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
+  return `${prefix}_${rand}`;
+}
+
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateInviteCode(length = 7): string {
+  let code = '';
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < length; i++) {
+      code += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      code += INVITE_ALPHABET[Math.floor(Math.random() * INVITE_ALPHABET.length)];
+    }
+  }
+  return code;
+}
+
+export function hashToColorIndex(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash) % 8;
+}
+
+export function getInitials(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return '?';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+export function getFirstName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'there';
+  return trimmed.split(/\s+/)[0] || trimmed;
+}
+
+export function formatCents(cents: number, currency: CurrencySymbol | string = '$'): string {
+  const safeCents = Math.round(Number.isFinite(cents) ? cents : 0);
+  const sign = safeCents < 0 ? '-' : '';
+  const abs = Math.abs(safeCents);
+  if (currency === '¥') {
+    const whole = Math.round(abs / 100);
+    return `${sign}${currency}${whole.toLocaleString('en-US')}`;
+  }
+  const dollars = Math.floor(abs / 100);
+  const rem = abs % 100;
+  return `${sign}${currency}${dollars.toLocaleString('en-US')}.${String(rem).padStart(2, '0')}`;
+}
+
+export function parseCurrencyToCents(raw: string): number {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  if (!cleaned) return 0;
+  const parts = cleaned.split('.');
+  const normalized =
+    parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : cleaned;
+  const parsed = Number.parseFloat(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.min(100_000_000, Math.round(parsed * 100));
+}
+
+export function centsToInputString(cents: number): string {
+  const safe = Math.max(0, Math.round(cents));
+  if (safe === 0) return '';
+  return (safe / 100).toFixed(2);
+}
+
+/**
+ * Allocates an integer `totalCents` across `weights` using the largest-remainder method
+ * (Hamilton method) so the sum of returned integers ALWAYS equals `totalCents` with zero penny drift.
+ */
+export function allocateByWeights(totalCents: number, weights: number[]): number[] {
+  const n = weights.length;
+  if (n === 0) return [];
+  const safeTotal = Math.round(totalCents);
+  if (safeTotal === 0) return new Array<number>(n).fill(0);
+
+  const sanitizedWeights = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+  const weightSum = sanitizedWeights.reduce((acc, w) => acc + w, 0);
+
+  if (weightSum <= 0) {
+    return splitEvenly(safeTotal, n);
+  }
+
+  const sign = safeTotal < 0 ? -1 : 1;
+  const absTotal = Math.abs(safeTotal);
+
+  const exactShares = sanitizedWeights.map((w) => (absTotal * w) / weightSum);
+  const floors = exactShares.map((val) => Math.floor(val));
+  const remainder = absTotal - floors.reduce((acc, v) => acc + v, 0);
+
+  const ranked = exactShares
+    .map((val, idx) => ({ idx, frac: val - floors[idx], weight: sanitizedWeights[idx] }))
+    .sort((a, b) => {
+      if (Math.abs(b.frac - a.frac) > 1e-12) return b.frac - a.frac;
+      if (b.weight !== a.weight) return b.weight - a.weight;
+      return a.idx - b.idx;
+    });
+
+  for (let i = 0; i < remainder; i++) {
+    floors[ranked[i % n].idx] += 1;
+  }
+
+  return floors.map((v) => v * sign);
+}
+
+export function splitEvenly(totalCents: number, count: number): number[] {
+  if (count <= 0) return [];
+  const sign = totalCents < 0 ? -1 : 1;
+  const absTotal = Math.abs(Math.round(totalCents));
+  const base = Math.floor(absTotal / count);
+  const rem = absTotal % count;
+  return Array.from({ length: count }, (_, idx) => (base + (idx < rem ? 1 : 0)) * sign);
+}
+
+export function computeSplitBreakdown(params: {
+  participants: SplitParticipant[];
+  items: ReceiptItem[];
+  taxCents: number;
+  tipCents: number;
+  paidById: string;
+}): SplitCalculationResult {
+  const { participants, items, taxCents, tipCents, paidById } = params;
+  const safeTax = Math.max(0, Math.round(taxCents));
+  const safeTip = Math.max(0, Math.round(tipCents));
+
+  const participantIndex = new Map<string, number>();
+  participants.forEach((p, idx) => participantIndex.set(p.id, idx));
+
+  const itemTotalsByPerson = new Array<number>(participants.length).fill(0);
+  const itemCountsByPerson = new Array<number>(participants.length).fill(0);
+
+  let itemsSubtotalCents = 0;
+  let assignedSubtotalCents = 0;
+  let unassignedCount = 0;
+  let unassignedCents = 0;
+
+  for (const item of items) {
+    const lineCents = Math.max(0, Math.round(item.unitPriceCents * Math.max(1, item.quantity)));
+    itemsSubtotalCents += lineCents;
+
+    const validClaimers = item.claimedBy.filter((pid) => participantIndex.has(pid));
+    if (validClaimers.length === 0) {
+      unassignedCount += 1;
+      unassignedCents += lineCents;
+      continue;
+    }
+
+    assignedSubtotalCents += lineCents;
+    const shares = splitEvenly(lineCents, validClaimers.length);
+    validClaimers.forEach((pid, idx) => {
+      const pIdx = participantIndex.get(pid)!;
+      itemTotalsByPerson[pIdx] += shares[idx];
+      itemCountsByPerson[pIdx] += 1;
+    });
+  }
+
+  // Distribute tax and tip proportionally based on each person's item subtotal
+  // If nobody has claimed any items yet, distribute evenly across participants so totals stay exact
+  const hasAssignedSubtotals = itemTotalsByPerson.some((v) => v > 0);
+  const weights = hasAssignedSubtotals
+    ? itemTotalsByPerson
+    : participants.map(() => 1);
+
+  const taxAllocations =
+    participants.length > 0 ? allocateByWeights(safeTax, weights) : [];
+  const tipAllocations =
+    participants.length > 0 ? allocateByWeights(safeTip, weights) : [];
+
+  const perPerson: PersonSplitBreakdown[] = participants.map((participant, idx) => {
+    const itemsSub = itemTotalsByPerson[idx] ?? 0;
+    const personTax = taxAllocations[idx] ?? 0;
+    const personTip = tipAllocations[idx] ?? 0;
+    return {
+      participant,
+      itemCount: itemCountsByPerson[idx] ?? 0,
+      itemsSubtotalCents: itemsSub,
+      taxCents: personTax,
+      tipCents: personTip,
+      totalCents: itemsSub + personTax + personTip,
+      isPayer: participant.id === paidById,
+    };
+  });
+
+  const grandTotalCents = itemsSubtotalCents + safeTax + safeTip;
+
+  return {
+    itemsSubtotalCents,
+    assignedSubtotalCents,
+    unassignedCount,
+    unassignedCents,
+    taxCents: safeTax,
+    tipCents: safeTip,
+    grandTotalCents,
+    perPerson,
+  };
+}
+
+export function computeGroupBalances(
+  members: GroupMember[],
+  expenses: GroupExpense[],
+): { totalSpendCents: number; balances: MemberBalance[] } {
+  const netMap = new Map<string, number>();
+  members.forEach((m) => netMap.set(m.id, 0));
+
+  let totalSpendCents = 0;
+
+  for (const exp of expenses) {
+    if (!exp.isSettlement) {
+      totalSpendCents += exp.amountCents;
+    }
+    if (netMap.has(exp.paidByMemberId)) {
+      netMap.set(exp.paidByMemberId, (netMap.get(exp.paidByMemberId) ?? 0) + exp.amountCents);
+    }
+    for (const [memberId, shareCents] of Object.entries(exp.shares || {})) {
+      if (netMap.has(memberId)) {
+        netMap.set(memberId, (netMap.get(memberId) ?? 0) - Math.round(shareCents));
+      }
+    }
+  }
+
+  const balances: MemberBalance[] = members.map((member) => ({
+    member,
+    netCents: netMap.get(member.id) ?? 0,
+  }));
+
+  return { totalSpendCents, balances };
+}
+
+/**
+ * Greedy minimum-transfer debt simplification:
+ * Repeatedly settles the largest debtor against the largest creditor to produce
+ * the fewest possible payments while keeping totals exact to the cent.
+ */
+export function simplifyDebts(balances: MemberBalance[]): SettlementTransfer[] {
+  const debtors = balances
+    .filter((b) => b.netCents < 0)
+    .map((b) => ({ member: b.member, amount: -b.netCents }));
+
+  const creditors = balances
+    .filter((b) => b.netCents > 0)
+    .map((b) => ({ member: b.member, amount: b.netCents }));
+
+  const transfers: SettlementTransfer[] = [];
+
+  while (debtors.length > 0 && creditors.length > 0) {
+    debtors.sort((a, b) => b.amount - a.amount);
+    creditors.sort((a, b) => b.amount - a.amount);
+
+    const debtor = debtors[0];
+    const creditor = creditors[0];
+    const transferAmount = Math.min(debtor.amount, creditor.amount);
+
+    if (transferAmount > 0) {
+      transfers.push({
+        from: debtor.member,
+        to: creditor.member,
+        amountCents: transferAmount,
+      });
+    }
+
+    debtor.amount -= transferAmount;
+    creditor.amount -= transferAmount;
+
+    if (debtor.amount <= 0) debtors.shift();
+    if (creditor.amount <= 0) creditors.shift();
+  }
+
+  return transfers;
+}
+
+export function formatRelativeTime(timestampMs: number): string {
+  if (!timestampMs) return 'Just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+  if (diffSec < 45) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay === 1) return 'Yesterday';
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(timestampMs).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatSplitShareText(
+  split: Pick<ReceiptSplit, 'title' | 'currency' | 'paidById'>,
+  calc: SplitCalculationResult,
+): string {
+  const payer = calc.perPerson.find((p) => p.isPayer)?.participant.name;
+  const lines: string[] = [
+    `${split.title || 'Receipt Split'} — Total: ${formatCents(calc.grandTotalCents, split.currency)}`,
+  ];
+  if (payer) {
+    lines.push(`Paid by: ${payer}`);
+  }
+  lines.push('');
+  for (const row of calc.perPerson) {
+    const tag = row.isPayer ? ' (Paid)' : '';
+    lines.push(
+      `${row.participant.name}${tag}: ${formatCents(row.totalCents, split.currency)} (${row.itemCount} item${row.itemCount === 1 ? '' : 's'}, tax ${formatCents(row.taxCents, split.currency)}, tip ${formatCents(row.tipCents, split.currency)})`,
+    );
+  }
+  lines.push('');
+  lines.push('Split with ChopSteaks');
+  return lines.join('\n');
+}
+
+export function formatGroupSettleUpText(
+  group: ExpenseGroup,
+  totalSpendCents: number,
+  transfers: SettlementTransfer[],
+): string {
+  const lines: string[] = [
+    `${group.name} (${group.category}) — Total Spend: ${formatCents(totalSpendCents, group.currency)}`,
+    `Invite Code: ${group.inviteCode}`,
+    '',
+  ];
+  if (transfers.length === 0) {
+    lines.push('Everyone is settled up!');
+  } else {
+    lines.push('Settle-Up Plan:');
+    for (const t of transfers) {
+      lines.push(
+        `• ${t.from.name} → ${t.to.name}: ${formatCents(t.amountCents, group.currency)}`,
+      );
+    }
+  }
+  lines.push('');
+  lines.push('Tracked with ChopSteaks');
+  return lines.join('\n');
+}

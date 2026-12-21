@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, theme preference, and default splitting settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "darkMode": {
+          "type": "boolean"
+        },
+        "billDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["$", "€", "£", "¥", "C$", "A$"]
+        },
+        "defaultTipPercent": {
+          "type": "number",
+          "enum": [0, 10, 15, 18, 20]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "darkMode",
+        "billDisplayName",
+        "defaultCurrency",
+        "defaultTipPercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReceiptSplit": {
+      "title": "ReceiptSplit",
+      "description": "Owner-scoped itemized bill split with participants, claimed items, tax, tip, and status.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["$", "€", "£", "¥", "C$", "A$"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "settled"]
+        },
+        "participants": {
+          "type": "array",
+          "description": "Up to 20 participants with id, name, colorIndex, and optional linkedMemberId."
+        },
+        "items": {
+          "type": "array",
+          "description": "Up to 100 itemized receipt lines with id, name, quantity, unitPriceCents, claimedBy."
+        },
+        "taxCents": {
+          "type": "integer"
+        },
+        "tipCents": {
+          "type": "integer"
+        },
+        "tipPercent": {
+          "type": "integer"
+        },
+        "paidById": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "currency",
+        "status",
+        "participants",
+        "items",
+        "taxCents",
+        "tipCents",
+        "tipPercent",
+        "paidById",
+        "totalCents",
+        "groupId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseGroup": {
+      "title": "ExpenseGroup",
+      "description": "Shared multi-user expense group synced via unique invite code.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Trip", "Dining", "Home", "Groceries", "Event", "Other"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["$", "€", "£", "¥", "C$", "A$"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Synced Firebase account UIDs belonging to this group (1 to 25)."
+        },
+        "members": {
+          "type": "array",
+          "description": "Unified list of synced and manual group members (1 to 30)."
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "currency",
+        "ownerUid",
+        "memberUids",
+        "members",
+        "inviteCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupExpense": {
+      "title": "GroupExpense",
+      "description": "Expense or settlement transfer inside a shared group ledger.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "amountCents": {
+          "type": "integer"
+        },
+        "paidByMemberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "isSettlement": {
+          "type": "boolean"
+        },
+        "splitMode": {
+          "type": "string",
+          "enum": ["equal", "exact", "percent", "itemized", "settlement"]
+        },
+        "shares": {
+          "type": "object",
+          "description": "Map of memberId to integer cents share."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "linkedSplitId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "groupId",
+        "description",
+        "amountCents",
+        "paidByMemberId",
+        "isSettlement",
+        "splitMode",
+        "shares",
+        "createdByUid",
+        "linkedSplitId",
+        "createdAt"
+      ]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Lookup index mapping a 7-character invite code to its ExpenseGroup ID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["groupId", "groupName", "createdByUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and splitting defaults isolated strictly to the account owner."
+    },
+    "/splits/{splitId}": {
+      "schema": { "$ref": "#/entities/ReceiptSplit" },
+      "description": "User-owned itemized receipt splits."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/ExpenseGroup" },
+      "description": "Shared expense groups accessible only to members listed in memberUids."
+    },
+    "/groups/{groupId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/GroupExpense" },
+      "description": "Ledger of expenses and settlement transfers protected by the parent group's memberUids."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Single-document lookup index for joining groups by invite code (no list scraping allowed)."
+    }
+  }
+}
