@@ -944,20 +944,30 @@ export function GroupDetailScreen({
               Split Mode
             </span>
             <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6] dark:bg-[#25221E]">
-              {(['equal', 'exact', 'percent'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setExpMode(mode)}
-                  className={`py-2 rounded-full text-xs font-semibold capitalize transition-all cursor-pointer ${
-                    expMode === mode
-                      ? 'bg-[#FFFFFF] dark:bg-[#322E29] text-[#1C1917] dark:text-[#F5F5F4] shadow-sm'
-                      : 'text-[#78716C] dark:text-[#A8A29E]'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+              {(['equal', 'exact', 'percent'] as const).map((mode) => {
+                const active = expMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setExpMode(mode)}
+                    className={`relative py-2 rounded-full text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                      active
+                        ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                        : 'text-[#78716C] dark:text-[#A8A29E]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="expense-split-mode"
+                        transition={APPLE_SPRING}
+                        className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{mode}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   motion,
@@ -167,7 +168,7 @@ export function AppleModal({
   children: React.ReactNode;
   maxWidthClass?: string;
 }) {
-  return (
+  const modal = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -194,4 +195,7 @@ export function AppleModal({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return modal;
+  return createPortal(modal, document.body);
 }
