@@ -523,6 +523,7 @@ test('handleScanReceipt retries once with gemini-2.5-flash when a lite model has
     {
       GEMINI_API_KEY: 'test-key',
       GEMINI_MODEL: 'gemini-3.5-flash-lite',
+      GEMINI_FALLBACK_MODEL: 'gemini-2.5-flash',
       REQUIRE_FIREBASE_AUTH: 'false',
     },
     null,
