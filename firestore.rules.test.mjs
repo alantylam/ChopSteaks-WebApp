@@ -1,0 +1,402 @@
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+
+const PROJECT_ID = 'demo-chopsteaks-rules-test';
+const INVITE_CODE = 'CHOP1234';
+
+let testEnv;
+
+function verifiedDb(uid) {
+  return testEnv.authenticatedContext(uid, { email_verified: true }).firestore();
+}
+
+function unverifiedDb(uid) {
+  return testEnv.authenticatedContext(uid, { email_verified: false }).firestore();
+}
+
+function makeProfile(uid, overrides = {}) {
+  return {
+    uid,
+    displayName: 'Test User',
+    email: `${uid}@example.com`,
+    photoURL: '',
+    darkMode: false,
+    billDisplayName: 'Test',
+    defaultCurrency: 'C$',
+    defaultTipPercent: 15,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function makeSplit(ownerUid, overrides = {}) {
+  return {
+    ownerUid,
+    title: 'Dinner at ChopSteaks',
+    currency: 'C$',
+    status: 'open',
+    participants: [{ id: 'p1', name: 'Alice' }],
+    items: [{ id: 'i1', name: 'Steak', priceCents: 4500, assignedTo: ['p1'] }],
+    taxCents: 585,
+    tipCents: 675,
+    tipPercent: 15,
+    paidById: 'p1',
+    totalCents: 5760,
+    groupId: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function makeGroup(ownerUid, inviteCode = INVITE_CODE, overrides = {}) {
+  return {
+    name: 'Weekend Trip',
+    category: 'Trip',
+    currency: 'C$',
+    ownerUid,
+    memberUids: [ownerUid],
+    members: [{ id: 'm1', name: 'Alice', uid: ownerUid }],
+    inviteCode,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function makeInviteCode(groupId, createdByUid, overrides = {}) {
+  return {
+    groupId,
+    groupName: 'Weekend Trip',
+    createdByUid,
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function makeExpense(groupId, createdByUid, overrides = {}) {
+  return {
+    groupId,
+    description: 'Steak dinner',
+    amountCents: 5760,
+    paidByMemberId: 'm1',
+    isSettlement: false,
+    splitMode: 'equal',
+    shares: { m1: 2880, m2: 2880 },
+    createdByUid,
+    linkedSplitId: '',
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+async function seedGroupWithInvite(groupId = 'g1', ownerUid = 'userA', inviteCode = INVITE_CODE) {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    const now = Timestamp.now();
+    await setDoc(doc(db, 'groups', groupId), {
+      ...makeGroup(ownerUid, inviteCode),
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'inviteCodes', inviteCode), {
+      ...makeInviteCode(groupId, ownerUid),
+      createdAt: now,
+    });
+  });
+}
+
+async function seedExpense(groupId = 'g1', expenseId = 'e1', createdByUid = 'userA') {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'groups', groupId, 'expenses', expenseId), {
+      ...makeExpense(groupId, createdByUid),
+      createdAt: Timestamp.now(),
+    });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync('firestore.rules', 'utf8'),
+    },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+describe('Dirty Dozen adversarial payloads (security_spec.md)', () => {
+  it('1. denies cross-user PII read on /users/{userId}', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const now = Timestamp.now();
+      await setDoc(doc(ctx.firestore(), 'users', 'userA'), {
+        ...makeProfile('userA'),
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    await assertFails(getDoc(doc(verifiedDb('userB'), 'users', 'userA')));
+  });
+
+  it('2. denies shadow field injection on user profile', async () => {
+    await assertFails(
+      setDoc(
+        doc(verifiedDb('userA'), 'users', 'userA'),
+        makeProfile('userA', { isAdmin: true }),
+      ),
+    );
+  });
+
+  it('3. denies owner spoofing on split create', async () => {
+    await assertFails(
+      setDoc(
+        doc(verifiedDb('userA'), 'splits', 's1'),
+        makeSplit('userB'),
+      ),
+    );
+  });
+
+  it('4. denies client timestamp forgery on split create', async () => {
+    await assertFails(
+      setDoc(
+        doc(verifiedDb('userA'), 'splits', 's1'),
+        makeSplit('userA', { createdAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) }),
+      ),
+    );
+  });
+
+  it('5. denies unbounded arrays (>20 participants or >100 items) on split create', async () => {
+    const db = verifiedDb('userA');
+    const tooManyParticipants = Array.from({ length: 25 }, (_, i) => ({
+      id: `p${i}`,
+      name: `User ${i}`,
+    }));
+    await assertFails(
+      setDoc(doc(db, 'splits', 's-participants'), makeSplit('userA', { participants: tooManyParticipants })),
+    );
+
+    const tooManyItems = Array.from({ length: 150 }, (_, i) => ({
+      id: `i${i}`,
+      name: `Item ${i}`,
+      priceCents: 100,
+      assignedTo: ['p1'],
+    }));
+    await assertFails(
+      setDoc(doc(db, 'splits', 's-items'), makeSplit('userA', { items: tooManyItems })),
+    );
+  });
+
+  it('6. denies invalid document ID poisoning on /splits/{splitId}', async () => {
+    await assertFails(
+      setDoc(
+        doc(verifiedDb('userA'), 'splits', 'invalid$id!with*badchars'),
+        makeSplit('userA'),
+      ),
+    );
+  });
+
+  it('7. denies invite code scraping via list(/inviteCodes)', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    await assertFails(getDocs(collection(verifiedDb('userA'), 'inviteCodes')));
+  });
+
+  it('8. denies hijacking group ownership on join', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    await assertFails(
+      updateDoc(doc(verifiedDb('userB'), 'groups', 'g1'), {
+        ownerUid: 'userB',
+        memberUids: ['userA', 'userB'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('9. denies evicting existing member on join', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    await assertFails(
+      updateDoc(doc(verifiedDb('userB'), 'groups', 'g1'), {
+        memberUids: ['userB'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('10. denies non-member expense read and write', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    await seedExpense('g1', 'e1', 'userA');
+
+    const dbC = verifiedDb('userC');
+    await assertFails(getDoc(doc(dbC, 'groups', 'g1', 'expenses', 'e1')));
+    await assertFails(
+      setDoc(doc(dbC, 'groups', 'g1', 'expenses', 'e2'), makeExpense('g1', 'userC')),
+    );
+  });
+
+  it('11. denies mutating an immutable group expense entry', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    await seedExpense('g1', 'e1', 'userA');
+
+    await assertFails(
+      updateDoc(doc(verifiedDb('userA'), 'groups', 'g1', 'expenses', 'e1'), {
+        description: 'Tampered amount',
+        amountCents: 1,
+      }),
+    );
+  });
+
+  it('12. denies writes from users with unverified email', async () => {
+    const dbU = unverifiedDb('userU');
+
+    await assertFails(setDoc(doc(dbU, 'splits', 's1'), makeSplit('userU')));
+
+    const batch = writeBatch(dbU);
+    batch.set(doc(dbU, 'groups', 'g1'), makeGroup('userU', INVITE_CODE));
+    batch.set(doc(dbU, 'inviteCodes', INVITE_CODE), makeInviteCode('g1', 'userU'));
+    await assertFails(batch.commit());
+  });
+});
+
+describe('Happy-path CRUD operations', () => {
+  it('allows owner to create, read, update, and delete their profile', async () => {
+    const dbA = verifiedDb('userA');
+    const ref = doc(dbA, 'users', 'userA');
+
+    await assertSucceeds(setDoc(ref, makeProfile('userA')));
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(
+      updateDoc(ref, {
+        displayName: 'Alice Updated',
+        defaultTipPercent: 18,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('allows owner to create, read, list, update (including optional feesCents), and delete splits', async () => {
+    const dbA = verifiedDb('userA');
+    const refWithoutFees = doc(dbA, 'splits', 's1');
+    const refWithFees = doc(dbA, 'splits', 's2');
+
+    await assertSucceeds(setDoc(refWithoutFees, makeSplit('userA')));
+    await assertSucceeds(
+      setDoc(refWithFees, makeSplit('userA', { feesCents: 499, totalCents: 6259 })),
+    );
+
+    await assertSucceeds(getDoc(refWithFees));
+    await assertSucceeds(
+      getDocs(query(collection(dbA, 'splits'), where('ownerUid', '==', 'userA'))),
+    );
+    await assertSucceeds(
+      updateDoc(refWithoutFees, {
+        status: 'settled',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(refWithFees, {
+        feesCents: 699,
+        totalCents: 6459,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(refWithoutFees));
+    await assertSucceeds(deleteDoc(refWithFees));
+  });
+
+  it('allows atomic group + inviteCode creation, lookup, join, rename, leave, and delete', async () => {
+    const dbA = verifiedDb('userA');
+    const dbB = verifiedDb('userB');
+    const groupRefA = doc(dbA, 'groups', 'g1');
+    const inviteRefA = doc(dbA, 'inviteCodes', INVITE_CODE);
+
+    const batch = writeBatch(dbA);
+    batch.set(groupRefA, makeGroup('userA', INVITE_CODE));
+    batch.set(inviteRefA, makeInviteCode('g1', 'userA'));
+    await assertSucceeds(batch.commit());
+
+    await assertSucceeds(getDoc(doc(dbB, 'inviteCodes', INVITE_CODE)));
+    await assertSucceeds(getDoc(groupRefA));
+    await assertSucceeds(
+      getDocs(query(collection(dbA, 'groups'), where('memberUids', 'array-contains', 'userA'))),
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        memberUids: ['userA', 'userB'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    await assertSucceeds(
+      updateDoc(groupRefA, {
+        name: 'Renamed Trip',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-owner leaves group
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        memberUids: ['userA'],
+        members: [{ id: 'm1', name: 'Alice', uid: 'userA' }],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    await assertSucceeds(deleteDoc(groupRefA));
+    await assertSucceeds(deleteDoc(inviteRefA));
+  });
+
+  it('allows group members to create, read, list, and delete expenses', async () => {
+    await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
+    const dbA = verifiedDb('userA');
+    const expenseRef = doc(dbA, 'groups', 'g1', 'expenses', 'e1');
+
+    await assertSucceeds(setDoc(expenseRef, makeExpense('g1', 'userA')));
+    await assertSucceeds(getDoc(expenseRef));
+    await assertSucceeds(getDocs(collection(dbA, 'groups', 'g1', 'expenses')));
+    await assertSucceeds(deleteDoc(expenseRef));
+  });
+});
