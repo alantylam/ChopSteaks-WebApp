@@ -143,11 +143,13 @@ export function computeSplitBreakdown(params: {
   items: ReceiptItem[];
   taxCents: number;
   tipCents: number;
+  feesCents?: number;
   paidById: string;
 }): SplitCalculationResult {
-  const { participants, items, taxCents, tipCents, paidById } = params;
+  const { participants, items, taxCents, tipCents, feesCents = 0, paidById } = params;
   const safeTax = Math.max(0, Math.round(taxCents));
   const safeTip = Math.max(0, Math.round(tipCents));
+  const safeFees = Math.max(0, Math.round(feesCents));
 
   const participantIndex = new Map<string, number>();
   participants.forEach((p, idx) => participantIndex.set(p.id, idx));
@@ -180,7 +182,7 @@ export function computeSplitBreakdown(params: {
     });
   }
 
-  // Distribute tax and tip proportionally based on each person's item subtotal
+  // Distribute tax, tip, and fees proportionally based on each person's item subtotal
   // If nobody has claimed any items yet, distribute evenly across participants so totals stay exact
   const hasAssignedSubtotals = itemTotalsByPerson.some((v) => v > 0);
   const weights = hasAssignedSubtotals
@@ -191,23 +193,27 @@ export function computeSplitBreakdown(params: {
     participants.length > 0 ? allocateByWeights(safeTax, weights) : [];
   const tipAllocations =
     participants.length > 0 ? allocateByWeights(safeTip, weights) : [];
+  const feeAllocations =
+    participants.length > 0 ? allocateByWeights(safeFees, weights) : [];
 
   const perPerson: PersonSplitBreakdown[] = participants.map((participant, idx) => {
     const itemsSub = itemTotalsByPerson[idx] ?? 0;
     const personTax = taxAllocations[idx] ?? 0;
     const personTip = tipAllocations[idx] ?? 0;
+    const personFees = feeAllocations[idx] ?? 0;
     return {
       participant,
       itemCount: itemCountsByPerson[idx] ?? 0,
       itemsSubtotalCents: itemsSub,
       taxCents: personTax,
       tipCents: personTip,
-      totalCents: itemsSub + personTax + personTip,
+      feesCents: personFees,
+      totalCents: itemsSub + personTax + personTip + personFees,
       isPayer: participant.id === paidById,
     };
   });
 
-  const grandTotalCents = itemsSubtotalCents + safeTax + safeTip;
+  const grandTotalCents = itemsSubtotalCents + safeTax + safeTip + safeFees;
 
   return {
     itemsSubtotalCents,
@@ -216,6 +222,7 @@ export function computeSplitBreakdown(params: {
     unassignedCents,
     taxCents: safeTax,
     tipCents: safeTip,
+    feesCents: safeFees,
     grandTotalCents,
     perPerson,
   };
@@ -325,8 +332,10 @@ export function formatSplitShareText(
   lines.push('');
   for (const row of calc.perPerson) {
     const tag = row.isPayer ? ' (Paid)' : '';
+    const feesPart =
+      calc.feesCents > 0 ? `, fees ${formatCents(row.feesCents, split.currency)}` : '';
     lines.push(
-      `${row.participant.name}${tag}: ${formatCents(row.totalCents, split.currency)} (${row.itemCount} item${row.itemCount === 1 ? '' : 's'}, tax ${formatCents(row.taxCents, split.currency)}, tip ${formatCents(row.tipCents, split.currency)})`,
+      `${row.participant.name}${tag}: ${formatCents(row.totalCents, split.currency)} (${row.itemCount} item${row.itemCount === 1 ? '' : 's'}, tax ${formatCents(row.taxCents, split.currency)}, tip ${formatCents(row.tipCents, split.currency)}${feesPart})`,
     );
   }
   lines.push('');

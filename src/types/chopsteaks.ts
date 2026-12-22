@@ -162,6 +162,7 @@ export interface ReceiptSplit {
   items: ReceiptItem[];
   taxCents: number;
   tipCents: number;
+  feesCents?: number;
   tipPercent: number; // -1 for manual custom tip, 0..100 for preset
   paidById: string;
   totalCents: number;
@@ -212,6 +213,7 @@ export interface PersonSplitBreakdown {
   itemsSubtotalCents: number;
   taxCents: number;
   tipCents: number;
+  feesCents: number;
   totalCents: number;
   isPayer: boolean;
 }
@@ -223,6 +225,7 @@ export interface SplitCalculationResult {
   unassignedCents: number;
   taxCents: number;
   tipCents: number;
+  feesCents: number;
   grandTotalCents: number;
   perPerson: PersonSplitBreakdown[];
 }
