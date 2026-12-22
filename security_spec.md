@@ -5,7 +5,7 @@
 2. **Owner-Scoped Splits**: `/splits/{splitId}` documents are strictly private to `ownerUid == request.auth.uid`. `ownerUid` and `createdAt` are immutable after creation.
 3. **Master Gate on Group Expenses**: `/groups/{groupId}/expenses/{expenseId}` access is derived synchronously from `get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids`. Leaving or being removed from a group immediately revokes all subcollection access.
 4. **Invite Code Lookup Without Scraping**: `/inviteCodes/{code}` permits single-document `get` by exact uppercase alphanumeric code (6–10 chars), forbids `list`, stores zero PII, and requires atomic creation alongside its parent group (`existsAfter`).
-5. **Strict Action-Based Group Updates**: Non-members may only perform the `Join` action (appending strictly themselves to `memberUids` and `members` while a valid invite code exists). Members may add manual members or leave (transferring ownership if they are `ownerUid`). Only `ownerUid` may rename or delete the group.
+5. **Strict Action-Based Group Updates**: Non-members may only perform the `Join` action (appending strictly themselves to `memberUids` and `members` while a valid invite code exists). Members may add manual members or leave (transferring ownership if they are `ownerUid`). Only `ownerUid` may rename, remove members from, or delete the group.
 6. **Temporal & Volumetric Integrity**: Every `createdAt`/`updatedAt` timestamp must equal `request.time`, all IDs must match `^[a-zA-Z0-9_\-]+$`, and every string/list/map field enforces strict `.size()` caps.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads

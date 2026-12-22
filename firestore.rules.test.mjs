@@ -400,3 +400,112 @@ describe('Happy-path CRUD operations', () => {
     await assertSucceeds(deleteDoc(expenseRef));
   });
 });
+
+describe('Owner-only member removal', () => {
+  async function seedMultiMemberGroup() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const now = Timestamp.now();
+      await setDoc(doc(db, 'groups', 'g1'), {
+        ...makeGroup('userA', INVITE_CODE, {
+          memberUids: ['userA', 'userB'],
+          members: [
+            { id: 'm1', name: 'Alice', uid: 'userA' },
+            { id: 'm2', name: 'Bob', uid: 'userB' },
+            { id: 'm3', name: 'Charlie', uid: '' },
+          ],
+        }),
+        createdAt: now,
+        updatedAt: now,
+      });
+      await setDoc(doc(db, 'inviteCodes', INVITE_CODE), {
+        ...makeInviteCode('g1', 'userA'),
+        createdAt: now,
+      });
+      await setDoc(doc(db, 'groups', 'g1', 'expenses', 'e1'), {
+        ...makeExpense('g1', 'userA'),
+        createdAt: now,
+      });
+    });
+  }
+
+  it('allows owner to remove a synced member and revokes their access immediately', async () => {
+    await seedMultiMemberGroup();
+    const dbA = verifiedDb('userA');
+    const dbB = verifiedDb('userB');
+
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        memberUids: ['userA'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm3', name: 'Charlie', uid: '' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    await assertFails(getDoc(doc(dbB, 'groups', 'g1')));
+    await assertFails(getDoc(doc(dbB, 'groups', 'g1', 'expenses', 'e1')));
+  });
+
+  it('allows owner to remove a manual member', async () => {
+    await seedMultiMemberGroup();
+    const dbA = verifiedDb('userA');
+
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies non-owner from removing another synced member or a manual member', async () => {
+    await seedMultiMemberGroup();
+    const dbB = verifiedDb('userB');
+
+    // Attempt to remove synced owner
+    await assertFails(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        memberUids: ['userB'],
+        members: [
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+          { id: 'm3', name: 'Charlie', uid: '' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Attempt to remove manual member
+    await assertFails(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies owner from removing themselves without transferring ownership', async () => {
+    await seedMultiMemberGroup();
+    const dbA = verifiedDb('userA');
+
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        memberUids: ['userB'],
+        members: [
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+          { id: 'm3', name: 'Charlie', uid: '' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+

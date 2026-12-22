@@ -389,7 +389,10 @@ service cloud.firestore {
             && incoming().ownerUid == existing().ownerUid
             && incoming().memberUids == existing().memberUids
             && (
-              incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updatedAt'])
+              (
+                incoming().members.size() >= existing().members.size()
+                && incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updatedAt'])
+              )
               || incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
             )
           )
@@ -399,6 +402,15 @@ service cloud.firestore {
             && incoming().ownerUid == existing().ownerUid
             && incoming().memberUids == existing().memberUids
             && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'currency', 'members', 'updatedAt'])
+          )
+          // Action F: Owner removes a non-owner synced member
+          || (
+            request.auth.uid == existing().ownerUid
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().ownerUid in incoming().memberUids
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt'])
           )
         );
 
