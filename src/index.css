@@ -126,6 +126,17 @@
   }
 }
 
+@keyframes listItemEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-screen-enter {
   animation: screenEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -142,12 +153,25 @@
   animation: toastPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.animate-list-item {
+  animation: listItemEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-pill-slide {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-screen-enter,
   .animate-sheet-up,
   .animate-backdrop-fade,
-  .animate-toast-pop {
+  .animate-toast-pop,
+  .animate-list-item {
     animation: none !important;
+  }
+  .ios-pill-slide {
+    transition: none !important;
   }
   html {
     scroll-behavior: auto;

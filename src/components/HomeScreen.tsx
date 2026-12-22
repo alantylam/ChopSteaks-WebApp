@@ -237,7 +237,7 @@ export function HomeScreen({
           </div>
         ) : (
           <div className="ios-card rounded-2xl overflow-hidden divide-y divide-black/[0.07] dark:divide-white/[0.10]">
-            {splits.map((split) => {
+            {splits.map((split, idx) => {
               const isSettled = split.status === 'settled';
               return (
                 <div
@@ -251,7 +251,8 @@ export function HomeScreen({
                       onOpenQuickSplit({ splitId: split.id });
                     }
                   }}
-                  className="p-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                  style={{ animationDelay: `${Math.min(idx, 6) * 35}ms` }}
+                  className="animate-list-item p-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">

@@ -40,6 +40,7 @@ import {
   subscribeGroupExpenses,
 } from '../lib/firestoreService';
 import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
+import { SwipeableSheet } from './SwipeableSheet';
 
 interface GroupDetailScreenProps {
   profile: UserProfile;
@@ -508,30 +509,39 @@ export function GroupDetailScreen({
       </section>
 
       {/* Three Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
-        {(
-          [
-            { id: 'expenses', label: `Expenses (${expenses.length})` },
-            { id: 'balances', label: 'Balances' },
-            { id: 'settle', label: `Settle Up (${transfers.length})` },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`py-2 px-2 rounded-lg text-xs sm:text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap truncate min-h-[38px] ${
-                active
-                  ? 'bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm'
-                  : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      <div className="relative p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
+        <div className="relative grid grid-cols-3">
+          <span
+            aria-hidden="true"
+            className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-lg bg-white dark:bg-[#636366] shadow-sm"
+            style={{
+              transform: `translate3d(${(['expenses', 'balances', 'settle'] as const).indexOf(activeTab) * 100}%, 0, 0)`,
+            }}
+          />
+          {(
+            [
+              { id: 'expenses', label: `Expenses (${expenses.length})` },
+              { id: 'balances', label: 'Balances' },
+              { id: 'settle', label: `Settle Up (${transfers.length})` },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative z-10 py-2 px-2 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap truncate min-h-[38px] ${
+                  active
+                    ? 'text-black dark:text-white'
+                    : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Tab 1: Expenses Feed */}
@@ -559,13 +569,14 @@ export function GroupDetailScreen({
               </p>
             </div>
           ) : (
-            expenses.map((exp) => {
+            expenses.map((exp, idx) => {
               const payer = memberById.get(exp.paidByMemberId);
               const splitCount = Object.keys(exp.shares || {}).length;
               return (
                 <div
                   key={exp.id}
-                  className={`rounded-2xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+                  style={{ animationDelay: `${Math.min(idx, 6) * 35}ms` }}
+                  className={`animate-list-item rounded-2xl border p-4 flex items-center justify-between gap-3 transition-colors ${
                     exp.isSettlement
                       ? 'bg-emerald-50/85 dark:bg-emerald-950/40 border-emerald-200/90 dark:border-emerald-800/70'
                       : 'bg-white dark:bg-[#1C1C1E] border-black/[0.08] dark:border-white/[0.10] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)]'
@@ -632,13 +643,14 @@ export function GroupDetailScreen({
       {/* Tab 2: Per-Member Net Balances */}
       {activeTab === 'balances' && (
         <section className="space-y-2.5">
-          {balances.map(({ member, netCents }) => {
+          {balances.map(({ member, netCents }, idx) => {
             const isPositive = netCents > 0;
             const isNegative = netCents < 0;
             return (
               <div
                 key={member.id}
-                className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] p-4 flex items-center justify-between gap-3"
+                style={{ animationDelay: `${Math.min(idx, 6) * 35}ms` }}
+                className="animate-list-item bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] p-4 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <AvatarBadge
@@ -712,13 +724,14 @@ export function GroupDetailScreen({
               </p>
             </div>
           ) : (
-            transfers.map((transfer) => {
+            transfers.map((transfer, idx) => {
               const key = `${transfer.from.id}_${transfer.to.id}_${transfer.amountCents}`;
               const isBusy = settlingKey === key;
               return (
                 <div
                   key={key}
-                  className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  style={{ animationDelay: `${Math.min(idx, 6) * 35}ms` }}
+                  className="animate-list-item bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <AvatarBadge
@@ -760,14 +773,12 @@ export function GroupDetailScreen({
 
       {/* Add Manual Member Modal */}
       {addMemberOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
-          onClick={() => !addingMember && setAddMemberOpen(false)}
+        <SwipeableSheet
+          onClose={() => !addingMember && setAddMemberOpen(false)}
+          maxWidthClass="sm:max-w-sm"
+          className="px-6 pb-6 pt-3 sm:pt-6"
+          ariaLabel="Add Manual Member"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 animate-sheet-up"
-          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Add Manual Member
@@ -798,20 +809,17 @@ export function GroupDetailScreen({
                 {addingMember ? 'Adding...' : 'Add to Group'}
               </button>
             </form>
-          </div>
-        </div>
+        </SwipeableSheet>
       )}
 
       {/* Leave / Delete Confirmation Modal */}
       {confirmAction && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center animate-backdrop-fade p-4"
-          onClick={() => !actionBusy && setConfirmAction(null)}
+        <SwipeableSheet
+          onClose={() => !actionBusy && setConfirmAction(null)}
+          maxWidthClass="sm:max-w-sm"
+          className="px-6 pb-6 pt-3 sm:pt-6"
+          ariaLabel={confirmAction === 'delete' || isLastSyncedMember ? `Delete ${group.name}` : `Leave ${group.name}`}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 animate-sheet-up"
-          >
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
               {confirmAction === 'delete' || isLastSyncedMember
                 ? `Delete "${group.name}"?`
@@ -848,20 +856,17 @@ export function GroupDetailScreen({
                     : 'Leave'}
               </button>
             </div>
-          </div>
-        </div>
+        </SwipeableSheet>
       )}
 
       {/* Add Expense Modal (Equal / Exact / Percent) */}
       {addExpenseOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
-          onClick={() => !submittingExpense && onSetAddExpenseOpen(false)}
+        <SwipeableSheet
+          onClose={() => !submittingExpense && onSetAddExpenseOpen(false)}
+          maxWidthClass="sm:max-w-lg"
+          className="px-6 pb-6 pt-3 sm:pt-6 max-h-[92vh] overflow-y-auto"
+          ariaLabel="Add Group Expense"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 max-h-[92vh] animate-sheet-up overflow-y-auto"
-          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Add Group Expense
@@ -1125,8 +1130,7 @@ export function GroupDetailScreen({
                 {submittingExpense ? 'Saving Expense...' : 'Save Expense'}
               </button>
             </form>
-          </div>
-        </div>
+        </SwipeableSheet>
       )}
     </div>
   );

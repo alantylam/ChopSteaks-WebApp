@@ -202,21 +202,30 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
             <span className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5">
               Default Tip Preset
             </span>
-            <div className="grid grid-cols-5 p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28 gap-1">
-              {SETTINGS_TIP_PRESETS.map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => setTipPercent(pct)}
-                  className={`font-money py-2 rounded-lg text-[13px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer min-h-[36px] ${
-                    tipPercent === pct
-                      ? 'bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm'
-                      : 'text-[#6C6C70] dark:text-[#98989F]'
-                  }`}
-                >
-                  {pct}%
-                </button>
-              ))}
+            <div className="relative p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
+              <div className="relative grid grid-cols-5">
+                <span
+                  aria-hidden="true"
+                  className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/5 rounded-lg bg-white dark:bg-[#636366] shadow-sm"
+                  style={{
+                    transform: `translate3d(${Math.max(0, SETTINGS_TIP_PRESETS.indexOf(tipPercent)) * 100}%, 0, 0)`,
+                  }}
+                />
+                {SETTINGS_TIP_PRESETS.map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => setTipPercent(pct)}
+                    className={`relative z-10 font-money py-2 rounded-lg text-[13px] font-semibold transition-colors duration-150 active:scale-95 cursor-pointer min-h-[36px] ${
+                      tipPercent === pct
+                        ? 'text-black dark:text-white'
+                        : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
