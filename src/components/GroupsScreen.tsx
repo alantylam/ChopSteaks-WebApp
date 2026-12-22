@@ -17,7 +17,6 @@ import {
 import { formatRelativeTime } from '../lib/math';
 import { createGroup, joinGroupByInviteCode } from '../lib/firestoreService';
 import { AvatarStack, GroupCategoryBadge } from './AvatarBadge';
-import { SwipeableSheet } from './SwipeableSheet';
 
 interface GroupsScreenProps {
   profile: UserProfile;
@@ -233,12 +232,14 @@ export function GroupsScreen({
 
       {/* Create Group Modal */}
       {createModalOpen && (
-        <SwipeableSheet
-          onClose={() => !creating && onSetCreateModalOpen(false)}
-          maxWidthClass="sm:max-w-md"
-          className="px-6 pb-6 pt-3 sm:pt-6 max-h-[90vh] overflow-y-auto"
-          ariaLabel="Create New Group"
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-fade"
+          onClick={() => !creating && onSetCreateModalOpen(false)}
         >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Create New Group
@@ -386,17 +387,20 @@ export function GroupsScreen({
                 {creating ? 'Creating Group...' : 'Create Group'}
               </button>
             </form>
-        </SwipeableSheet>
+          </div>
+        </div>
       )}
 
       {/* Join Group Modal */}
       {joinModalOpen && (
-        <SwipeableSheet
-          onClose={() => !joining && setJoinModalOpen(false)}
-          maxWidthClass="sm:max-w-sm"
-          className="px-6 pb-6 pt-3 sm:pt-6"
-          ariaLabel="Join a Group"
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-fade"
+          onClick={() => !joining && setJoinModalOpen(false)}
         >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Join a Group
@@ -450,7 +454,8 @@ export function GroupsScreen({
                 {joining ? 'Joining...' : 'Join Group'}
               </button>
             </form>
-        </SwipeableSheet>
+          </div>
+        </div>
       )}
     </div>
   );

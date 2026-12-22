@@ -95,17 +95,6 @@
   }
 }
 
-@keyframes sheetUp {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 28px, 0) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
 @keyframes backdropFade {
   from {
     opacity: 0;
@@ -141,10 +130,6 @@
   animation: screenEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.animate-sheet-up {
-  animation: sheetUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .animate-backdrop-fade {
   animation: backdropFade 200ms ease-out both;
 }
@@ -164,7 +149,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-screen-enter,
-  .animate-sheet-up,
   .animate-backdrop-fade,
   .animate-toast-pop,
   .animate-list-item {
