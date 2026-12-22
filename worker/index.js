@@ -9,14 +9,14 @@
  *
  * Optional Environment Variables:
  *   GEMINI_MODEL           — Defaults to "gemini-3.5-flash-lite"
- *   GEMINI_FALLBACK_MODEL  — Defaults to "gemini-3.5-flash-lite"
+ *   GEMINI_FALLBACK_MODEL  — Defaults to "gemini-helium"
  *   FIREBASE_PROJECT_ID    — Defaults to "celestial-student-h5v9p"
  *   REQUIRE_FIREBASE_AUTH  — Defaults to "true" (set to "false" only for local testing)
  *   ALLOWED_ORIGINS        — Optional comma-separated extra allowed CORS origins
  */
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-helium';
 const DEFAULT_FIREBASE_PROJECT_ID = 'celestial-student-h5v9p';
 const PRODUCTION_ORIGIN = 'https://alantylam.github.io';
 const FIREBASE_JWKS_URL =

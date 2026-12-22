@@ -33,6 +33,7 @@ interface ScannedReceiptPayload {
   items: ScannedReceiptItem[];
   taxCents: number;
   tipCents: number;
+  feesCents: number;
   discountTotalCents: number;
   orderDiscountCents: number;
   subtotalCents: number;
@@ -122,7 +123,7 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
   const currency = normalizeCurrency(obj.currency);
 
   const rawItems = Array.isArray(obj.items) ? obj.items : [];
-  const excludedPattern = /^(sub\s*-?\s*total|tax|sales\s*tax|vat|gst|hst|pst|tip|gratuity|service\s*(charge|fee)|total|grand\s*total|balance\s*due|amount\s*due|change|cash|visa|mastercard|amex|card)$/i;
+  const excludedPattern = /^(sub\s*-?\s*total|tax|sales\s*tax|vat|gst|hst|pst|tip|gratuity|auto\s*-?\s*gratuity|service\s*(charge|fee)|delivery\s*fee|bag\s*fee|bottle\s*deposit|container\s*deposit|crv|eco\s*fee|recycling\s*fee|total|grand\s*total|balance\s*due|amount\s*due|change|cash|visa|mastercard|amex|card)$/i;
 
   const items: ScannedReceiptItem[] = [];
   let appliedItemDiscountCents = 0;

@@ -251,8 +251,6 @@ export function QuickSplitScreen({
       const result = await scanReceiptImage(file);
       if (result.merchant && !title.trim()) {
         setTitle(result.merchant);
-      } else if (result.merchant) {
-        setTitle(result.merchant);
       }
       if (!selectedGroupId) {
         setCurrency(result.currency);
