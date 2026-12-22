@@ -1056,14 +1056,14 @@ export function GroupDetailScreen({
 
           {/* Mode Content */}
           {expMode === 'equal' && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#78716C] dark:text-[#A8A29E]">
+            <div className="space-y-2.5">
+              <div className="rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-medium flex items-center justify-between bg-[#F6F4EF] dark:bg-white/[0.05] text-[#78716C] dark:text-[#A8A29E]">
                 <span>Tap members to include</span>
                 <span>
                   {includedIds.length} of {group.members.length} selected
                 </span>
               </div>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {group.members.map((m) => {
                   const checked = includedIds.includes(m.id);
                   const share = equalSharePreview[m.id] ?? 0;
@@ -1078,7 +1078,7 @@ export function GroupDetailScreen({
                             : [...prev, m.id],
                         )
                       }
-                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 min-h-[58px] rounded-2xl border transition-colors cursor-pointer ${
                         checked
                           ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border-[#2D7A5E]/30 dark:border-emerald-800/70'
                           : 'bg-[#FAF9F6] dark:bg-[#141311]/60 border-[#1C1917]/[0.07] dark:border-white/[0.06] opacity-60'
@@ -1103,7 +1103,7 @@ export function GroupDetailScreen({
           {expMode === 'exact' && (
             <div className="space-y-2.5">
               <div
-                className={`rounded-2xl px-3.5 py-2 text-xs font-semibold flex items-center justify-between ${
+                className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
                   exactAllocation.remaining === 0 && totalExpCents > 0
                     ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
                     : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
@@ -1125,7 +1125,7 @@ export function GroupDetailScreen({
                 {group.members.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                    className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
@@ -1152,7 +1152,7 @@ export function GroupDetailScreen({
           {expMode === 'percent' && (
             <div className="space-y-2.5">
               <div
-                className={`rounded-2xl px-3.5 py-2 text-xs font-semibold flex items-center justify-between ${
+                className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
                   Math.abs(percentAllocation.pctSum - 100) <= 0.05
                     ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
                     : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
@@ -1168,7 +1168,7 @@ export function GroupDetailScreen({
                 {group.members.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                    className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
@@ -1176,7 +1176,7 @@ export function GroupDetailScreen({
                         <span className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
                           {m.name}
                         </span>
-                        <span className="font-money text-[11px] text-[#78716C] dark:text-[#A8A29E]">
+                        <span className="block leading-4 font-money text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                           {formatCents(percentAllocation.map[m.id] ?? 0, group.currency)}
                         </span>
                       </div>
