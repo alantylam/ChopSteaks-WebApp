@@ -255,12 +255,12 @@ function ChopSteaksApp() {
     <div className="min-h-screen bg-cupertino-canvas text-[#1C1917] dark:text-[#F5F5F4] flex flex-col">
       {/* Cupertino Editorial Top Header */}
       <header className="sticky top-0 z-30 border-b border-[#1C1917]/[0.06] dark:border-white/[0.07] bg-[#FAF9F6]/82 dark:bg-[#141311]/82 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-4">
           {/* Brand Lockup */}
           <button
             type="button"
             onClick={() => setRoute({ view: 'home' })}
-            className="inline-flex items-center gap-2.5 group cursor-pointer focus:outline-none"
+            className="inline-flex items-center gap-2.5 group cursor-pointer focus:outline-none justify-self-start"
           >
             <img
               src={appIcon}
@@ -275,7 +275,7 @@ function ChopSteaksApp() {
           {/* Desktop Centered Apple Segmented Pill Nav */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06] justify-self-center"
           >
             {navItems.map((item) => {
               const active = activeMainTab === item.id;
@@ -304,19 +304,26 @@ function ChopSteaksApp() {
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2">
-            {quickActionConfig && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={quickActionConfig.onClick}
-                title={quickActionConfig.label}
-                aria-label={quickActionConfig.label}
-                className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:bg-[#EFECE6] dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <Plus className="w-5 h-5" />
-              </motion.button>
-            )}
+          <div className="flex items-center gap-2 justify-self-end">
+            <AnimatePresence initial={false}>
+              {quickActionConfig && (
+                <motion.button
+                  key="header-quick-action"
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  transition={{ duration: 0.16, ease: APPLE_EASE }}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={quickActionConfig.onClick}
+                  title={quickActionConfig.label}
+                  aria-label={quickActionConfig.label}
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:bg-[#EFECE6] dark:hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-5 h-5" />
+                </motion.button>
+              )}
+            </AnimatePresence>
 
             <motion.button
               type="button"
