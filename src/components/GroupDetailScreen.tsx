@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,7 +41,7 @@ import {
   subscribeGroupExpenses,
 } from '../lib/firestoreService';
 import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
-import { APPLE_SPRING, AppleModal, TiltHeroCard } from './MotionPrimitives';
+import { APPLE_EASE, APPLE_SPRING, AppleModal, TiltHeroCard } from './MotionPrimitives';
 
 interface GroupDetailScreenProps {
   profile: UserProfile;
@@ -56,6 +56,28 @@ interface GroupDetailScreenProps {
 type GroupTab = 'expenses' | 'balances' | 'settle';
 type ModalSplitMode = 'equal' | 'exact' | 'percent';
 
+const GROUP_TAB_ORDER: readonly GroupTab[] = ['expenses', 'balances', 'settle'] as const;
+
+const TAB_SLIDE_VARIANTS = {
+  enter: (direction: number) => ({
+    x: direction >= 0 ? '100%' : '-100%',
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction >= 0 ? '-100%' : '100%',
+    opacity: 0,
+  }),
+};
+
+const TAB_SLIDE_TRANSITION = {
+  x: { type: 'spring' as const, stiffness: 360, damping: 34, mass: 0.9 },
+  opacity: { duration: 0.2, ease: APPLE_EASE },
+};
+
 export function GroupDetailScreen({
   profile,
   group,
@@ -65,10 +87,41 @@ export function GroupDetailScreen({
   onScanForGroup,
   onToast,
 }: GroupDetailScreenProps) {
-  const [activeTab, setActiveTab] = useState<GroupTab>('expenses');
+  const [[activeTab, slideDirection], setTabState] = useState<[GroupTab, number]>([
+    'expenses',
+    0,
+  ]);
   const [expenses, setExpenses] = useState<GroupExpense[]>([]);
   const [loadingExpenses, setLoadingExpenses] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  const handleSelectTab = (nextTab: GroupTab) => {
+    if (nextTab === activeTab) return;
+    const prevIdx = GROUP_TAB_ORDER.indexOf(activeTab);
+    const nextIdx = GROUP_TAB_ORDER.indexOf(nextTab);
+    setTabState([nextTab, nextIdx > prevIdx ? 1 : -1]);
+  };
+
+  const handleTabDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo,
+  ) => {
+    const swipeThreshold = 50;
+    const velocityThreshold = 350;
+    const currentIdx = GROUP_TAB_ORDER.indexOf(activeTab);
+
+    if (
+      (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) &&
+      currentIdx < GROUP_TAB_ORDER.length - 1
+    ) {
+      handleSelectTab(GROUP_TAB_ORDER[currentIdx + 1]);
+    } else if (
+      (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) &&
+      currentIdx > 0
+    ) {
+      handleSelectTab(GROUP_TAB_ORDER[currentIdx - 1]);
+    }
+  };
 
   // Add manual member inline modal
   const [addMemberOpen, setAddMemberOpen] = useState(false);
@@ -513,7 +566,11 @@ export function GroupDetailScreen({
       </TiltHeroCard>
 
       {/* Three Segmented Tabs with Sliding Pill */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]">
+      <div
+        role="tablist"
+        aria-label="Group sections"
+        className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
+      >
         {(
           [
             { id: 'expenses', label: `Expenses (${expenses.length})` },
@@ -526,7 +583,9 @@ export function GroupDetailScreen({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleSelectTab(tab.id)}
               className={`relative py-2.5 px-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap truncate min-h-[42px] ${
                 active
                   ? 'text-[#1C1917] dark:text-[#F5F5F4]'
@@ -546,230 +605,252 @@ export function GroupDetailScreen({
         })}
       </div>
 
-      {/* Tab 1: Expenses Feed */}
-      {activeTab === 'expenses' && (
-        <section className="space-y-2.5">
-          {loadingExpenses ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-20 rounded-[22px] bg-[#FFFFFF]/70 dark:bg-[#1D1B18]/70 border border-[#1C1917]/[0.06] dark:border-white/[0.06] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : expenses.length === 0 ? (
-            <div className="cupertino-card rounded-[28px] p-9 text-center">
-              <div className="w-12 h-12 mx-auto rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] flex items-center justify-center mb-3">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-                No expenses recorded yet
-              </h2>
-              <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1">
-                Tap Add Expense or Scan Receipt to start tracking group costs.
-              </p>
-            </div>
-          ) : (
-            expenses.map((exp) => {
-              const payer = memberById.get(exp.paidByMemberId);
-              const splitCount = Object.keys(exp.shares || {}).length;
-              return (
-                <div
-                  key={exp.id}
-                  className={`rounded-[22px] p-4 flex items-center justify-between gap-3 transition-colors ${
-                    exp.isSettlement
-                      ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border border-[#2D7A5E]/20 dark:border-emerald-800/50'
-                      : 'cupertino-card'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {exp.isSettlement ? (
-                      <span className="w-10 h-10 rounded-full bg-[#DCECE2] dark:bg-emerald-900/60 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
-                      </span>
-                    ) : (
-                      <AvatarBadge
-                        name={payer?.name || '?'}
-                        colorIndex={payer?.colorIndex ?? 0}
-                        size="md"
+      {/* Sliding Tab Panels (Expenses / Balances / Settle Up) */}
+      <div className="relative overflow-x-clip -mx-1 px-1 py-1 -my-1">
+        <AnimatePresence mode="popLayout" initial={false} custom={slideDirection}>
+          <motion.section
+            key={activeTab}
+            role="tabpanel"
+            custom={slideDirection}
+            variants={TAB_SLIDE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={TAB_SLIDE_TRANSITION}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.18}
+            onDragEnd={handleTabDragEnd}
+            className="w-full touch-pan-y"
+          >
+            {/* Tab 1: Expenses Feed */}
+            {activeTab === 'expenses' && (
+              <div className="space-y-2.5">
+                {loadingExpenses ? (
+                  <div className="space-y-2.5">
+                    {[1, 2, 3].map((n) => (
+                      <div
+                        key={n}
+                        className="h-20 rounded-[22px] bg-[#FFFFFF]/70 dark:bg-[#1D1B18]/70 border border-[#1C1917]/[0.06] dark:border-white/[0.06] animate-pulse"
                       />
-                    )}
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                          {exp.description}
-                        </h3>
-                        {exp.isSettlement && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#2D7A5E]/15 dark:bg-emerald-900 text-[#2D7A5E] dark:text-emerald-200 text-[10px] font-bold shrink-0">
-                            Settlement
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
-                        {exp.isSettlement
-                          ? `${formatRelativeTime(exp.createdAtMs)}`
-                          : `Paid by ${payer?.name || 'Member'} · ${exp.splitMode} (${splitCount}) · ${formatRelativeTime(exp.createdAtMs)}`}
-                      </p>
-                    </div>
+                    ))}
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`font-money text-sm sm:text-base font-bold ${
-                        exp.isSettlement
-                          ? 'text-[#2D7A5E] dark:text-emerald-300'
-                          : 'text-[#1C1917] dark:text-[#F5F5F4]'
-                      }`}
-                    >
-                      {formatCents(exp.amountCents, group.currency)}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${exp.description}`}
-                      onClick={() => handleDeleteExpense(exp)}
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </section>
-      )}
-
-      {/* Tab 2: Per-Member Net Balances */}
-      {activeTab === 'balances' && (
-        <section className="space-y-2.5">
-          {balances.map(({ member, netCents }) => {
-            const isPositive = netCents > 0;
-            const isNegative = netCents < 0;
-            return (
-              <div
-                key={member.id}
-                className="cupertino-card rounded-[22px] p-4 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <AvatarBadge
-                    name={member.name}
-                    colorIndex={member.colorIndex}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                        {member.name}
-                      </span>
-                      {member.uid === profile.uid && (
-                        <span className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
-                          (You)
-                        </span>
-                      )}
+                ) : expenses.length === 0 ? (
+                  <div className="cupertino-card rounded-[28px] p-9 text-center">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] flex items-center justify-center mb-3">
+                      <Receipt className="w-5 h-5" />
                     </div>
-                    <p
-                      className={`text-xs font-medium mt-0.5 ${
-                        isPositive
-                          ? 'text-[#2D7A5E] dark:text-emerald-400'
-                          : isNegative
-                            ? 'text-[#D96B52] dark:text-[#F09A84]'
-                            : 'text-[#78716C] dark:text-[#A8A29E]'
-                      }`}
-                    >
-                      {isPositive
-                        ? 'Gets back'
-                        : isNegative
-                          ? 'Owes'
-                          : 'All settled'}
+                    <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                      No expenses recorded yet
+                    </h2>
+                    <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1">
+                      Tap Add Expense or Scan Receipt to start tracking group costs.
                     </p>
                   </div>
-                </div>
+                ) : (
+                  expenses.map((exp) => {
+                    const payer = memberById.get(exp.paidByMemberId);
+                    const splitCount = Object.keys(exp.shares || {}).length;
+                    return (
+                      <div
+                        key={exp.id}
+                        className={`rounded-[22px] p-4 flex items-center justify-between gap-3 transition-colors ${
+                          exp.isSettlement
+                            ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border border-[#2D7A5E]/20 dark:border-emerald-800/50'
+                            : 'cupertino-card'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {exp.isSettlement ? (
+                            <span className="w-10 h-10 rounded-full bg-[#DCECE2] dark:bg-emerald-900/60 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center shrink-0">
+                              <CheckCircle2 className="w-5 h-5" />
+                            </span>
+                          ) : (
+                            <AvatarBadge
+                              name={payer?.name || '?'}
+                              colorIndex={payer?.colorIndex ?? 0}
+                              size="md"
+                            />
+                          )}
 
-                <span
-                  className={`font-money text-base font-bold shrink-0 ${
-                    isPositive
-                      ? 'text-[#2D7A5E] dark:text-emerald-400'
-                      : isNegative
-                        ? 'text-[#D96B52] dark:text-[#F09A84]'
-                        : 'text-[#2D7A5E] dark:text-emerald-400'
-                  }`}
-                >
-                  {isPositive
-                    ? `+${formatCents(netCents, group.currency)}`
-                    : isNegative
-                      ? formatCents(netCents, group.currency)
-                      : formatCents(0, group.currency)}
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                                {exp.description}
+                              </h3>
+                              {exp.isSettlement && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#2D7A5E]/15 dark:bg-emerald-900 text-[#2D7A5E] dark:text-emerald-200 text-[10px] font-bold shrink-0">
+                                  Settlement
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                              {exp.isSettlement
+                                ? `${formatRelativeTime(exp.createdAtMs)}`
+                                : `Paid by ${payer?.name || 'Member'} · ${exp.splitMode} (${splitCount}) · ${formatRelativeTime(exp.createdAtMs)}`}
+                            </p>
+                          </div>
+                        </div>
 
-      {/* Tab 3: Smart Greedy Settle-Up */}
-      {activeTab === 'settle' && (
-        <section className="space-y-3">
-          {transfers.length === 0 ? (
-            <div className="cupertino-hero-mesh rounded-[28px] border border-[#1C1917]/[0.06] dark:border-white/[0.08] p-8 text-center">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#FFFFFF]/80 dark:bg-white/10 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center mb-3 shadow-sm">
-                <PartyPopper className="w-7 h-7" />
-              </div>
-              <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF9F6]">
-                Everyone is settled up!
-              </h2>
-              <p className="text-sm text-[#57534E] dark:text-[#D6D3CD] mt-1">
-                All balances in {group.name} are square to the exact cent.
-              </p>
-            </div>
-          ) : (
-            transfers.map((transfer) => {
-              const key = `${transfer.from.id}_${transfer.to.id}_${transfer.amountCents}`;
-              const isBusy = settlingKey === key;
-              return (
-                <div
-                  key={key}
-                  className="cupertino-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <AvatarBadge
-                      name={transfer.from.name}
-                      colorIndex={transfer.from.colorIndex}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-                        <span>{transfer.from.name}</span>
-                        <ArrowRight className="w-4 h-4 text-[#A8A29E] shrink-0" />
-                        <span>{transfer.to.name}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`font-money text-sm sm:text-base font-bold ${
+                              exp.isSettlement
+                                ? 'text-[#2D7A5E] dark:text-emerald-300'
+                                : 'text-[#1C1917] dark:text-[#F5F5F4]'
+                            }`}
+                          >
+                            {formatCents(exp.amountCents, group.currency)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${exp.description}`}
+                            onClick={() => handleDeleteExpense(exp)}
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                      <span className="font-money text-base font-bold text-[#D96B52] dark:text-[#F09A84]">
-                        {formatCents(transfer.amountCents, group.currency)}
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Tab 2: Per-Member Net Balances */}
+            {activeTab === 'balances' && (
+              <div className="space-y-2.5">
+                {balances.map(({ member, netCents }) => {
+                  const isPositive = netCents > 0;
+                  const isNegative = netCents < 0;
+                  return (
+                    <div
+                      key={member.id}
+                      className="cupertino-card rounded-[22px] p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <AvatarBadge
+                          name={member.name}
+                          colorIndex={member.colorIndex}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                              {member.name}
+                            </span>
+                            {member.uid === profile.uid && (
+                              <span className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
+                                (You)
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            className={`text-xs font-medium mt-0.5 ${
+                              isPositive
+                                ? 'text-[#2D7A5E] dark:text-emerald-400'
+                                : isNegative
+                                  ? 'text-[#D96B52] dark:text-[#F09A84]'
+                                  : 'text-[#78716C] dark:text-[#A8A29E]'
+                            }`}
+                          >
+                            {isPositive
+                              ? 'Gets back'
+                              : isNegative
+                                ? 'Owes'
+                                : 'All settled'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`font-money text-base font-bold shrink-0 ${
+                          isPositive
+                            ? 'text-[#2D7A5E] dark:text-emerald-400'
+                            : isNegative
+                              ? 'text-[#D96B52] dark:text-[#F09A84]'
+                              : 'text-[#2D7A5E] dark:text-emerald-400'
+                        }`}
+                      >
+                        {isPositive
+                          ? `+${formatCents(netCents, group.currency)}`
+                          : isNegative
+                            ? formatCents(netCents, group.currency)
+                            : formatCents(0, group.currency)}
                       </span>
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
+            )}
 
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.96 }}
-                    disabled={isBusy}
-                    onClick={() => handleMarkSettled(transfer)}
-                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
-                  >
-                    {isBusy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4" />
-                    )}
-                    Mark Settled
-                  </motion.button>
-                </div>
-              );
-            })
-          )}
-        </section>
-      )}
+            {/* Tab 3: Smart Greedy Settle-Up */}
+            {activeTab === 'settle' && (
+              <div className="space-y-3">
+                {transfers.length === 0 ? (
+                  <div className="cupertino-hero-mesh rounded-[28px] border border-[#1C1917]/[0.06] dark:border-white/[0.08] p-8 text-center">
+                    <div className="w-14 h-14 mx-auto rounded-full bg-[#FFFFFF]/80 dark:bg-white/10 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center mb-3 shadow-sm">
+                      <PartyPopper className="w-7 h-7" />
+                    </div>
+                    <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF9F6]">
+                      Everyone is settled up!
+                    </h2>
+                    <p className="text-sm text-[#57534E] dark:text-[#D6D3CD] mt-1">
+                      All balances in {group.name} are square to the exact cent.
+                    </p>
+                  </div>
+                ) : (
+                  transfers.map((transfer) => {
+                    const key = `${transfer.from.id}_${transfer.to.id}_${transfer.amountCents}`;
+                    const isBusy = settlingKey === key;
+                    return (
+                      <div
+                        key={key}
+                        className="cupertino-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <AvatarBadge
+                            name={transfer.from.name}
+                            colorIndex={transfer.from.colorIndex}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                              <span>{transfer.from.name}</span>
+                              <ArrowRight className="w-4 h-4 text-[#A8A29E] shrink-0" />
+                              <span>{transfer.to.name}</span>
+                            </div>
+                            <span className="font-money text-base font-bold text-[#D96B52] dark:text-[#F09A84]">
+                              {formatCents(transfer.amountCents, group.currency)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          disabled={isBusy}
+                          onClick={() => handleMarkSettled(transfer)}
+                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4" />
+                          )}
+                          Mark Settled
+                        </motion.button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </motion.section>
+        </AnimatePresence>
+      </div>
 
       {/* Add Manual Member Modal */}
       <AppleModal
