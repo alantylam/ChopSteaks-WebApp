@@ -30,6 +30,7 @@ import { QuickSplitScreen } from './components/QuickSplitScreen';
 import { GroupsScreen } from './components/GroupsScreen';
 import { GroupDetailScreen } from './components/GroupDetailScreen';
 import { SettingsScreen } from './components/SettingsScreen';
+import { SwipeableSheet } from './components/SwipeableSheet';
 
 function ChopSteaksApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -393,7 +394,15 @@ function ChopSteaksApp() {
           aria-label="Primary Navigation"
           className="pointer-events-auto ios-glass max-w-sm mx-auto rounded-full border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.55)] p-1.5"
         >
-          <div className="grid grid-cols-3 gap-1">
+          <div className="relative grid grid-cols-3">
+            {/* Sliding active pill indicator */}
+            <span
+              aria-hidden="true"
+              className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-full bg-[#0A8F5C]/12 dark:bg-[#30D158]/18"
+              style={{
+                transform: `translate3d(${Math.max(0, navItems.findIndex((i) => i.id === activeMainTab)) * 100}%, 0, 0)`,
+              }}
+            />
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeMainTab === item.id;
@@ -402,9 +411,9 @@ function ChopSteaksApp() {
                   key={item.id}
                   type="button"
                   onClick={() => setRoute({ view: item.id })}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-2 rounded-full transition-all duration-200 active:scale-95 cursor-pointer ${
+                  className={`relative z-10 flex flex-col items-center justify-center gap-0.5 py-2 rounded-full transition-colors duration-200 active:scale-95 cursor-pointer ${
                     active
-                      ? 'bg-[#0A8F5C]/12 text-[#0A8F5C] dark:bg-[#30D158]/18 dark:text-[#30D158]'
+                      ? 'text-[#0A8F5C] dark:text-[#30D158]'
                       : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -419,38 +428,34 @@ function ChopSteaksApp() {
 
       {/* Delete Split Confirmation Sheet / Modal */}
       {pendingDeleteSplit && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-backdrop-fade"
-          onClick={() => setPendingDeleteSplit(null)}
+        <SwipeableSheet
+          onClose={() => setPendingDeleteSplit(null)}
+          className="px-6 pb-6 pt-3 sm:pt-6"
+          ariaLabel={`Delete ${pendingDeleteSplit.title}`}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm ios-card rounded-3xl shadow-2xl p-6 animate-sheet-up"
-          >
-            <h2 className="font-display text-lg font-bold text-black dark:text-white">
-              Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
-            </h2>
-            <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
-              This permanently removes this receipt split from your history.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 mt-6">
-              <button
-                type="button"
-                onClick={() => setPendingDeleteSplit(null)}
-                className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteSplit}
-                className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
-              >
-                Delete
-              </button>
-            </div>
+          <h2 className="font-display text-lg font-bold text-black dark:text-white">
+            Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
+          </h2>
+          <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
+            This permanently removes this receipt split from your history.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 mt-6">
+            <button
+              type="button"
+              onClick={() => setPendingDeleteSplit(null)}
+              className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDeleteSplit}
+              className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
+            >
+              Delete
+            </button>
           </div>
-        </div>
+        </SwipeableSheet>
       )}
 
       {/* Non-blocking Toast Feedback */}
