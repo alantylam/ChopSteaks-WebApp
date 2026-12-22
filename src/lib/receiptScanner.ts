@@ -1,4 +1,5 @@
 import type { CurrencySymbol } from '../types/chopsteaks';
+import { auth } from './firebase';
 
 export interface ScannedReceiptResult {
   merchant: string;
@@ -65,6 +66,24 @@ async function compressImageToBase64(file: File): Promise<{ base64: string; mime
   });
 }
 
+async function postScanReceipt(
+  endpoint: string,
+  body: string,
+  forceRefreshToken: boolean,
+): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (auth.currentUser) {
+    const idToken = await auth.currentUser.getIdToken(forceRefreshToken);
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+
+  return fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body,
+  });
+}
+
 export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose an image file (JPG, PNG, WEBP, or HEIC).');
@@ -72,14 +91,14 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
 
   const { base64, mimeType } = await compressImageToBase64(file);
   const endpoint = `${getApiBaseUrl()}/api/scan-receipt`;
+  const payload = JSON.stringify({ imageBase64: base64, mimeType });
 
   let response: Response;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: base64, mimeType }),
-    });
+    response = await postScanReceipt(endpoint, payload, false);
+    if (response.status === 401 && auth.currentUser) {
+      response = await postScanReceipt(endpoint, payload, true);
+    }
   } catch {
     throw new Error(
       'Unable to reach the receipt scanner API. You can still add items manually below.',

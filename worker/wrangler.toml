@@ -1,0 +1,14 @@
+name = "chopsteaks-api"
+main = "index.js"
+compatibility_date = "2025-03-01"
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
+FIREBASE_PROJECT_ID = "celestial-student-h5v9p"
+REQUIRE_FIREBASE_AUTH = "true"
+
+# Set your Gemini API key as an encrypted Worker secret (never commit it):
+#   npx wrangler secret put GEMINI_API_KEY
+#
+# Deploy from the worker/ directory:
+#   npx wrangler deploy

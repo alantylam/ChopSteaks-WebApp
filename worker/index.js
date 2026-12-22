@@ -1,0 +1,708 @@
+/**
+ * ChopSteaks AI Receipt Scanner — Cloudflare Worker
+ *
+ * Self-contained ES module Worker (zero external dependencies) that can be
+ * deployed via `wrangler deploy` or pasted directly into the Cloudflare Dashboard.
+ *
+ * Required Secret:
+ *   GEMINI_API_KEY         — Gemini API key from https://aistudio.google.com/apikey
+ *
+ * Optional Environment Variables:
+ *   GEMINI_MODEL           — Defaults to "gemini-2.5-flash"
+ *   FIREBASE_PROJECT_ID    — Defaults to "celestial-student-h5v9p"
+ *   REQUIRE_FIREBASE_AUTH  — Defaults to "true" (set to "false" only for local testing)
+ *   ALLOWED_ORIGINS        — Optional comma-separated extra allowed CORS origins
+ */
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_FIREBASE_PROJECT_ID = 'celestial-student-h5v9p';
+const PRODUCTION_ORIGIN = 'https://alantylam.github.io';
+const FIREBASE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+const MAX_BASE64_LENGTH = 14_000_000;
+const MAX_CONTENT_LENGTH_BYTES = 16_000_000;
+const MIN_BASE64_LENGTH = 32;
+const CLOCK_SKEW_SECONDS = 60;
+
+const ALLOWED_CURRENCIES = new Set(['$', '€', '£', '¥', 'C$', 'A$']);
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]);
+
+const EXCLUDED_ITEM_PATTERN =
+  /^(sub\s*-?\s*total|tax|sales\s*tax|vat|gst|hst|pst|tip|gratuity|service\s*(charge|fee)|total|grand\s*total|balance\s*due|amount\s*due|change|cash|visa|mastercard|amex|card)$/i;
+
+const RECEIPT_SYSTEM_INSTRUCTION = [
+  'You are an accurate receipt OCR extraction engine for a bill-splitting app.',
+  'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, and integer unitPriceCents (price per single unit in cents, e.g., $12.50 -> 1250), plus integer taxCents and integer tipCents.',
+  'STRICTLY EXCLUDE subtotal, tax, tip, gratuity, service fee, total, balance due, payment method, and change lines from the items array.',
+  'If a receipt line shows quantity 2 and a line total of $18.00, set quantity: 2 and unitPriceCents: 900.',
+  'If tax or tip is not shown on the receipt, return 0 for taxCents or tipCents.',
+].join(' ');
+
+const RECEIPT_USER_PROMPT =
+  'Extract the merchant, currency symbol, itemized line items (excluding subtotal, tax, tip, and total), taxCents, and tipCents from this receipt.';
+
+const RECEIPT_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    merchant: {
+      type: 'STRING',
+      description: 'Merchant or restaurant name on the receipt.',
+    },
+    currency: {
+      type: 'STRING',
+      enum: ['$', '€', '£', '¥', 'C$', 'A$'],
+      description: 'Currency symbol such as $, €, £, ¥, C$, or A$.',
+    },
+    items: {
+      type: 'ARRAY',
+      description: 'Purchased line items only (no subtotal, tax, tip, or total).',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          name: {
+            type: 'STRING',
+            description: 'Short clean item name.',
+          },
+          quantity: {
+            type: 'INTEGER',
+            description: 'Quantity purchased (default 1).',
+          },
+          unitPriceCents: {
+            type: 'INTEGER',
+            description: 'Unit price in integer cents (e.g., 1450 for $14.50).',
+          },
+        },
+        required: ['name', 'quantity', 'unitPriceCents'],
+      },
+    },
+    taxCents: {
+      type: 'INTEGER',
+      description: 'Total tax in integer cents (0 if none).',
+    },
+    tipCents: {
+      type: 'INTEGER',
+      description: 'Printed tip or gratuity in integer cents (0 if none).',
+    },
+  },
+  required: ['merchant', 'currency', 'items', 'taxCents', 'tipCents'],
+};
+
+const JWKS_MIN_REFETCH_INTERVAL_MS = 30_000;
+
+// Isolate-local cache for Google's Firebase Auth public signing keys
+let jwksCache = {
+  keysByKid: new Map(),
+  expiresAtMs: 0,
+  lastFetchedAtMs: 0,
+};
+
+export function resetJwksCache() {
+  jwksCache = {
+    keysByKid: new Map(),
+    expiresAtMs: 0,
+    lastFetchedAtMs: 0,
+  };
+}
+
+export function isAllowedOrigin(origin, env = {}) {
+  if (!origin || typeof origin !== 'string') return false;
+  if (origin === PRODUCTION_ORIGIN) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+
+  if (typeof env?.ALLOWED_ORIGINS === 'string' && env.ALLOWED_ORIGINS.trim()) {
+    const extras = env.ALLOWED_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (extras.includes(origin)) return true;
+  }
+
+  return false;
+}
+
+export function buildCorsHeaders(origin, env = {}) {
+  const headers = {
+    Vary: 'Origin',
+  };
+
+  if (isAllowedOrigin(origin, env)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization';
+    headers['Access-Control-Max-Age'] = '86400';
+  }
+
+  return headers;
+}
+
+function jsonResponse(body, status, origin, env) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...buildCorsHeaders(origin, env),
+    },
+  });
+}
+
+export function normalizeCurrency(raw) {
+  if (typeof raw !== 'string') return '$';
+  const exact = raw.trim();
+  if (ALLOWED_CURRENCIES.has(exact)) return exact;
+  const upper = exact.toUpperCase();
+  if (upper === 'USD' || upper === 'US$') return '$';
+  if (upper === 'EUR') return '€';
+  if (upper === 'GBP') return '£';
+  if (upper === 'JPY' || upper === 'CNY') return '¥';
+  if (upper === 'CAD' || upper === 'CA$') return 'C$';
+  if (upper === 'AUD' || upper === 'AU$') return 'A$';
+  return '$';
+}
+
+export function toSafeCents(val) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(100_000_000, Math.round(val)));
+}
+
+export function sanitizeScannedReceipt(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const merchantRaw = typeof obj.merchant === 'string' ? obj.merchant.trim() : '';
+  const merchant = (merchantRaw || 'Scanned Receipt').slice(0, 120);
+  const currency = normalizeCurrency(obj.currency);
+
+  const rawItems = Array.isArray(obj.items) ? obj.items : [];
+  const items = [];
+
+  for (const entry of rawItems.slice(0, 100)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const name = typeof entry.name === 'string' ? entry.name.trim().slice(0, 100) : '';
+    if (!name || EXCLUDED_ITEM_PATTERN.test(name)) continue;
+
+    const rawQty =
+      typeof entry.quantity === 'number' && Number.isFinite(entry.quantity)
+        ? Math.round(entry.quantity)
+        : 1;
+    const quantity = Math.max(1, Math.min(99, rawQty));
+
+    let unitPriceCents = 0;
+    if (typeof entry.unitPriceCents === 'number' && Number.isFinite(entry.unitPriceCents)) {
+      unitPriceCents = toSafeCents(entry.unitPriceCents);
+    } else if (typeof entry.unitPrice === 'number' && Number.isFinite(entry.unitPrice)) {
+      unitPriceCents = toSafeCents(entry.unitPrice * 100);
+    }
+
+    if (unitPriceCents <= 0) continue;
+    items.push({ name, quantity, unitPriceCents });
+  }
+
+  let taxCents = 0;
+  if (typeof obj.taxCents === 'number' && Number.isFinite(obj.taxCents)) {
+    taxCents = toSafeCents(obj.taxCents);
+  } else if (typeof obj.tax === 'number' && Number.isFinite(obj.tax)) {
+    taxCents = toSafeCents(obj.tax * 100);
+  }
+
+  let tipCents = 0;
+  if (typeof obj.tipCents === 'number' && Number.isFinite(obj.tipCents)) {
+    tipCents = toSafeCents(obj.tipCents);
+  } else if (typeof obj.tip === 'number' && Number.isFinite(obj.tip)) {
+    tipCents = toSafeCents(obj.tip * 100);
+  }
+
+  return { merchant, currency, items, taxCents, tipCents };
+}
+
+function base64UrlToUint8Array(input) {
+  if (typeof input !== 'string' || !input) {
+    throw new Error('Invalid base64url segment.');
+  }
+  const base64 = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (base64.length % 4)) % 4;
+  const padded = base64 + '='.repeat(padLen);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function decodeBase64UrlJson(segment) {
+  const bytes = base64UrlToUint8Array(segment);
+  const text = new TextDecoder().decode(bytes);
+  return JSON.parse(text);
+}
+
+function parseMaxAgeSeconds(cacheControl) {
+  if (typeof cacheControl === 'string') {
+    const match = cacheControl.match(/max-age=(\d+)/i);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return Math.max(60, Math.min(86_400, parsed));
+      }
+    }
+  }
+  return 3600;
+}
+
+async function fetchFirebaseJwks(fetchImpl = fetch) {
+  const res = await fetchImpl(FIREBASE_JWKS_URL, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Firebase public keys (HTTP ${res.status}).`);
+  }
+
+  const data = await res.json();
+  const keys = Array.isArray(data?.keys) ? data.keys : [];
+  const keysByKid = new Map();
+
+  for (const jwk of keys) {
+    if (!jwk || typeof jwk.kid !== 'string' || jwk.kty !== 'RSA' || !jwk.n || !jwk.e) {
+      continue;
+    }
+    try {
+      const cryptoKey = await crypto.subtle.importKey(
+        'jwk',
+        {
+          kty: 'RSA',
+          n: jwk.n,
+          e: jwk.e,
+          alg: 'RS256',
+          ext: true,
+        },
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['verify'],
+      );
+      keysByKid.set(jwk.kid, cryptoKey);
+    } catch {
+      // Skip malformed key entry
+    }
+  }
+
+  if (keysByKid.size === 0) {
+    throw new Error('No usable Firebase signing keys found.');
+  }
+
+  const maxAgeSeconds = parseMaxAgeSeconds(res.headers.get('cache-control'));
+  const nowMs = Date.now();
+  jwksCache = {
+    keysByKid,
+    expiresAtMs: nowMs + maxAgeSeconds * 1000,
+    lastFetchedAtMs: nowMs,
+  };
+
+  return keysByKid;
+}
+
+async function getFirebasePublicKey(kid, fetchImpl = fetch) {
+  const nowMs = Date.now();
+  const cacheValid = jwksCache.keysByKid.size > 0 && nowMs < jwksCache.expiresAtMs;
+
+  if (cacheValid) {
+    if (jwksCache.keysByKid.has(kid)) {
+      return jwksCache.keysByKid.get(kid);
+    }
+    // Avoid hammering Google's JWKS endpoint on forged unknown kid headers
+    if (nowMs - jwksCache.lastFetchedAtMs < JWKS_MIN_REFETCH_INTERVAL_MS) {
+      return null;
+    }
+  }
+
+  // Either cache expired or Google rotated keys — refresh JWKS
+  const freshKeys = await fetchFirebaseJwks(fetchImpl);
+  return freshKeys.get(kid) || null;
+}
+
+export async function verifyFirebaseIdToken(authHeader, projectId, options = {}) {
+  const { nowSeconds = Math.floor(Date.now() / 1000), fetchImpl = fetch } = options;
+
+  if (typeof authHeader !== 'string') {
+    throw new Error('Missing Authorization header.');
+  }
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  if (!match) {
+    throw new Error('Invalid Authorization header format.');
+  }
+
+  const token = match[1];
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Malformed JWT.');
+  }
+
+  const [headerB64, payloadB64, signatureB64] = parts;
+  let header;
+  let payload;
+  try {
+    header = decodeBase64UrlJson(headerB64);
+    payload = decodeBase64UrlJson(payloadB64);
+  } catch {
+    throw new Error('Could not decode JWT header or payload.');
+  }
+
+  if (header?.alg !== 'RS256' || typeof header?.kid !== 'string' || !header.kid) {
+    throw new Error('Unsupported JWT algorithm or missing key ID.');
+  }
+
+  const expectedIssuer = `https://securetoken.google.com/${projectId}`;
+  if (payload?.aud !== projectId) {
+    throw new Error('Token audience mismatch.');
+  }
+  if (payload?.iss !== expectedIssuer) {
+    throw new Error('Token issuer mismatch.');
+  }
+  if (typeof payload?.sub !== 'string' || payload.sub.length === 0 || payload.sub.length > 128) {
+    throw new Error('Invalid token subject.');
+  }
+  if (typeof payload?.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= nowSeconds) {
+    throw new Error('Token has expired.');
+  }
+  if (
+    typeof payload?.iat !== 'number' ||
+    !Number.isFinite(payload.iat) ||
+    payload.iat > nowSeconds + CLOCK_SKEW_SECONDS
+  ) {
+    throw new Error('Invalid token issued-at time.');
+  }
+  if (
+    typeof payload?.auth_time !== 'number' ||
+    !Number.isFinite(payload.auth_time) ||
+    payload.auth_time > nowSeconds + CLOCK_SKEW_SECONDS
+  ) {
+    throw new Error('Invalid token auth_time.');
+  }
+
+  const publicKey = await getFirebasePublicKey(header.kid, fetchImpl);
+  if (!publicKey) {
+    throw new Error('Unknown Firebase signing key.');
+  }
+
+  let signatureBytes;
+  try {
+    signatureBytes = base64UrlToUint8Array(signatureB64);
+  } catch {
+    throw new Error('Invalid JWT signature encoding.');
+  }
+
+  const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
+  const isValid = await crypto.subtle.verify(
+    'RSASSA-PKCS1-v1_5',
+    publicKey,
+    signatureBytes,
+    signingInput,
+  );
+
+  if (!isValid) {
+    throw new Error('Invalid JWT signature.');
+  }
+
+  return {
+    uid: payload.sub,
+    email: typeof payload.email === 'string' ? payload.email : null,
+  };
+}
+
+function extractGeminiJsonText(geminiResponse) {
+  const parts = geminiResponse?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+
+  // Exclude thinking parts emitted by Gemini 2.5 reasoning models
+  const text = parts
+    .filter((part) => part && typeof part.text === 'string' && !part.thought)
+    .map((part) => part.text)
+    .join('')
+    .trim();
+
+  if (!text) return '';
+
+  // Strip optional markdown code fences if a model includes them
+  const fenceMatch = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch ? fenceMatch[1].trim() : text;
+}
+
+export async function handleScanReceipt(request, env, origin, fetchImpl = fetch) {
+  // 1. Optional Firebase ID token verification (enabled by default)
+  const requireAuth = String(env?.REQUIRE_FIREBASE_AUTH ?? 'true').toLowerCase() !== 'false';
+  if (requireAuth) {
+    const projectId = (env?.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID).trim();
+    try {
+      await verifyFirebaseIdToken(request.headers.get('Authorization'), projectId, { fetchImpl });
+    } catch (err) {
+      console.warn('Firebase auth rejected:', err instanceof Error ? err.message : err);
+      return jsonResponse(
+        { error: 'Authentication required. Please sign in to ChopSteaks to scan receipts.' },
+        401,
+        origin,
+        env,
+      );
+    }
+  }
+
+  // 2. Reject oversized requests before buffering JSON
+  const contentLengthHeader = request.headers.get('Content-Length');
+  if (contentLengthHeader) {
+    const contentLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(contentLength) && contentLength > MAX_CONTENT_LENGTH_BYTES) {
+      return jsonResponse(
+        { error: 'Receipt image is too large. Please try a smaller photo.' },
+        413,
+        origin,
+        env,
+      );
+    }
+  }
+
+  // 3. Parse and validate JSON payload
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON request body.' }, 400, origin, env);
+  }
+
+  if (!body || typeof body !== 'object') {
+    return jsonResponse({ error: 'Invalid request payload.' }, 400, origin, env);
+  }
+
+  const { imageBase64, mimeType } = body;
+
+  if (typeof imageBase64 !== 'string' || imageBase64.trim().length < MIN_BASE64_LENGTH) {
+    return jsonResponse({ error: 'Please provide a valid receipt image.' }, 400, origin, env);
+  }
+
+  if (imageBase64.length > MAX_BASE64_LENGTH) {
+    return jsonResponse(
+      { error: 'Receipt image is too large. Please try a smaller photo.' },
+      413,
+      origin,
+      env,
+    );
+  }
+
+  const rawMime =
+    typeof mimeType === 'string' ? mimeType.split(';')[0].trim().toLowerCase() : '';
+  if (!ALLOWED_MIME_TYPES.has(rawMime)) {
+    return jsonResponse(
+      { error: 'Unsupported image format. Please use JPG, PNG, WEBP, or HEIC.' },
+      400,
+      origin,
+      env,
+    );
+  }
+  const normalizedMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+
+  // 4. Verify Gemini API key configuration
+  const apiKey = typeof env?.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return jsonResponse(
+      {
+        error:
+          'Receipt scanning is not configured on this server. Add GEMINI_API_KEY in Cloudflare Worker settings.',
+      },
+      503,
+      origin,
+      env,
+    );
+  }
+
+  const model =
+    typeof env?.GEMINI_MODEL === 'string' && env.GEMINI_MODEL.trim()
+      ? env.GEMINI_MODEL.trim()
+      : DEFAULT_GEMINI_MODEL;
+
+  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model,
+  )}:generateContent`;
+
+  // 5. Call Gemini REST generateContent with structured JSON responseSchema
+  let geminiRes;
+  try {
+    geminiRes = await fetchImpl(geminiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: RECEIPT_SYSTEM_INSTRUCTION }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: normalizedMime,
+                  data: imageBase64.trim(),
+                },
+              },
+              {
+                text: RECEIPT_USER_PROMPT,
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: RECEIPT_RESPONSE_SCHEMA,
+        },
+      }),
+    });
+  } catch (err) {
+    console.error('Gemini network error:', err);
+    return jsonResponse(
+      { error: 'Unable to reach the receipt scanner AI service. Please try again.' },
+      502,
+      origin,
+      env,
+    );
+  }
+
+  if (!geminiRes.ok) {
+    const errBody = await geminiRes.text().catch(() => '');
+    console.error(`Gemini API error (${geminiRes.status}):`, errBody.slice(0, 500));
+
+    if (
+      geminiRes.status === 401 ||
+      geminiRes.status === 403 ||
+      errBody.includes('PERMISSION_DENIED') ||
+      errBody.includes('API_KEY_INVALID')
+    ) {
+      return jsonResponse(
+        { error: 'Gemini API key was rejected. Please verify GEMINI_API_KEY in Worker settings.' },
+        502,
+        origin,
+        env,
+      );
+    }
+
+    if (geminiRes.status === 429 || errBody.includes('RESOURCE_EXHAUSTED')) {
+      return jsonResponse(
+        { error: 'Receipt scanner rate limit reached. Please wait a moment and try again.' },
+        429,
+        origin,
+        env,
+      );
+    }
+
+    if (geminiRes.status === 400) {
+      return jsonResponse(
+        { error: 'Could not process this receipt image. Please try another photo.' },
+        400,
+        origin,
+        env,
+      );
+    }
+
+    return jsonResponse(
+      { error: 'Unable to scan this receipt right now. Please try again or enter items manually.' },
+      502,
+      origin,
+      env,
+    );
+  }
+
+  let geminiJson;
+  try {
+    geminiJson = await geminiRes.json();
+  } catch {
+    return jsonResponse(
+      { error: 'Received an unexpected response from the receipt scanner AI. Please try again.' },
+      502,
+      origin,
+      env,
+    );
+  }
+
+  const rawText = extractGeminiJsonText(geminiJson);
+  if (!rawText) {
+    return jsonResponse(
+      {
+        error:
+          'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
+      },
+      422,
+      origin,
+      env,
+    );
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (err) {
+    console.error('Failed to parse Gemini JSON output:', err, rawText.slice(0, 300));
+    return jsonResponse(
+      {
+        error:
+          'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
+      },
+      422,
+      origin,
+      env,
+    );
+  }
+
+  const sanitized = sanitizeScannedReceipt(parsed);
+  if (sanitized.items.length === 0) {
+    return jsonResponse(
+      {
+        error:
+          'No line items were detected on that image. Try cropping closer to the receipt or adding items manually.',
+      },
+      422,
+      origin,
+      env,
+    );
+  }
+
+  return jsonResponse(sanitized, 200, origin, env);
+}
+
+export default {
+  async fetch(request, env = {}) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin');
+
+    // Enforce CORS origin allowlist for browser requests
+    if (origin && !isAllowedOrigin(origin, env)) {
+      return jsonResponse({ error: 'Origin not allowed.' }, 403, origin, env);
+    }
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: buildCorsHeaders(origin, env),
+      });
+    }
+
+    if (url.pathname === '/api/health') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env);
+      }
+      return jsonResponse({ ok: true, service: 'chopsteaks-api' }, 200, origin, env);
+    }
+
+    if (url.pathname === '/api/scan-receipt') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env);
+      }
+      return handleScanReceipt(request, env, origin);
+    }
+
+    return jsonResponse({ error: 'Not found.' }, 404, origin, env);
+  },
+};
