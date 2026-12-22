@@ -50,4 +50,5 @@ bun run build       # Production Vite build
 
 - **Frontend (GitHub Pages):** Automatically deploys on push to `main` via `.github/workflows/deploy-pages.yml`.
 - **Worker (Cloudflare):** Automatically deploys on push to `main` when `worker/**` changes via `.github/workflows/deploy-worker.yml`. Requires `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets, and `GEMINI_API_KEY` set as a Worker secret (`npx wrangler secret put GEMINI_API_KEY` in `worker/`).
+- **Firestore Rules (Firebase):** Automatically deploys on push to `main` when `firestore.rules`, `firebase.json`, or `.firebaserc` changes via `.github/workflows/deploy-firestore-rules.yml`. Requires a `FIREBASE_SERVICE_ACCOUNT` repository secret (JSON key for a service account with the **Firebase Rules Admin** role).
 - **CI:** `.github/workflows/ci.yml` runs type-checking, Firestore rules ESLint, math tests, frontend build, and Worker tests on pull requests and pushes to `main`.
