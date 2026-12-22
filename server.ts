@@ -191,6 +191,13 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
     tipCents = toSafeCents(obj.tip * 100);
   }
 
+  let feesCents = 0;
+  if (typeof obj.feesCents === 'number' && Number.isFinite(obj.feesCents)) {
+    feesCents = toSafeCents(obj.feesCents);
+  } else if (typeof obj.fees === 'number' && Number.isFinite(obj.fees)) {
+    feesCents = toSafeCents(obj.fees * 100);
+  }
+
   const orderDiscountCents =
     typeof obj.orderDiscountCents === 'number' && Number.isFinite(obj.orderDiscountCents)
       ? toSafeCents(Math.abs(obj.orderDiscountCents))
@@ -212,9 +219,16 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
 
   let subtotalMismatchCents = 0;
   if (subtotalCents > 0) {
-    subtotalMismatchCents = netSubtotalCents - subtotalCents;
+    const diffWithoutFees = netSubtotalCents - subtotalCents;
+    if (feesCents > 0) {
+      const diffWithFees = netSubtotalCents + feesCents - subtotalCents;
+      subtotalMismatchCents =
+        Math.abs(diffWithFees) < Math.abs(diffWithoutFees) ? diffWithFees : diffWithoutFees;
+    } else {
+      subtotalMismatchCents = diffWithoutFees;
+    }
   } else if (totalCents > 0) {
-    subtotalMismatchCents = netSubtotalCents + taxCents + tipCents - totalCents;
+    subtotalMismatchCents = netSubtotalCents + taxCents + tipCents + feesCents - totalCents;
   }
 
   const warningParts: string[] = [];
@@ -239,6 +253,7 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
     items,
     taxCents,
     tipCents,
+    feesCents,
     discountTotalCents: appliedItemDiscountCents + orderDiscountCents,
     orderDiscountCents,
     subtotalCents,
@@ -303,14 +318,46 @@ async function startServer() {
 
       const systemInstruction = [
         'You are an accurate receipt OCR extraction engine for a bill-splitting app.',
-        'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, integer unitPriceCents (price per single unit BEFORE discount in cents, e.g., $12.50 -> 1250), and integer discountCents (total discount applied to that line in positive cents, 0 if none).',
-        'Also extract integer orderDiscountCents (receipt-wide discount not tied to a single item, positive cents, 0 if none), integer taxCents, integer tipCents, integer subtotalCents (printed subtotal after item discounts and before tax/tip, 0 if not shown), and integer totalCents (final printed total, 0 if not shown).',
-        'IMPORTANT FOR RETAIL & COSTCO RECEIPTS: A discount line printed directly below an item (often with a trailing minus like "4.00-", a leading minus "-4.00", parentheses "(4.00)", or labels like "TPD/...", "Instant Savings", "Mfr Coupon", "Promo", "Member Savings", or "Off") belongs to the item directly above it.',
-        'Do NOT drop those discount lines and do NOT emit them as separate items; instead record the positive cent amount in that item\'s discountCents field.',
-        'STRICTLY EXCLUDE subtotal, tax, tip, gratuity, service fee, total, balance due, payment method, and change lines from the items array.',
-        'If a receipt line shows quantity 2 and a line total of $18.00 before discount, set quantity: 2 and unitPriceCents: 900.',
-        'If tax, tip, subtotal, or total is not shown on the receipt, return 0 for that field.',
-      ].join(' ');
+        'Extract structured data from any receipt type (restaurant, cafe, grocery, wholesale, retail, or delivery). All money values must be integer cents (e.g., $12.50 -> 1250). Never guess values that are not printed.',
+        '',
+        'CURRENCY:',
+        '- Return one of "$", "€", "£", "¥", "C$", "A$".',
+        '- Use "C$" or "A$" only when explicitly shown on the receipt; otherwise default to "$".',
+        '',
+        'LINE ITEMS (`items`):',
+        '- Include every purchased item, including multi-line item names combined into one entry.',
+        '- Item `name`: keep the printed words, sizes, weights, and modifiers as written (do not expand or invent abbreviations), but strip SKU/item codes, barcodes, leading quantities, and trailing single-letter tax flags (e.g., F, T, N, A).',
+        '- `quantity`: positive integer (default 1).',
+        '- `unitPriceCents`: price per single unit BEFORE discount, in integer cents.',
+        '  - Multi-unit line (e.g., "2 @ $4.50 = $9.00" or qty 2, line total $18.00): set `quantity: 2` and `unitPriceCents: 900`.',
+        '  - Weighted/fractional line (e.g., "1.42 kg @ $3.99/kg = $5.67"): set `quantity: 1` and `unitPriceCents: 567` (use the extended line total, never the per-kg/per-lb rate).',
+        '- Skip voided, canceled, or reversed items.',
+        '',
+        'DISCOUNTS:',
+        '- Item-level discount (`discountCents` on that item, positive integer cents, 0 if none):',
+        '  - Any discount, coupon, promo, rebate, markdown, instant savings, or member savings tied to a specific item — whether printed directly below that item, on the same line, or with a notation like "4.00-", "-4.00", or "(4.00)".',
+        '  - Never drop these lines and never emit them as separate items.',
+        '  - If multiple discounts apply to the same item, sum them into that item\'s `discountCents`.',
+        '  - Do NOT double-subtract: if the item\'s printed price is already the net discounted price, set `discountCents: 0`.',
+        '- Order-level discount (`orderDiscountCents`, positive integer cents, 0 if none):',
+        '  - Any receipt-wide discount not tied to a single item (e.g., overall coupon, loyalty reward, promo code, employee discount).',
+        '',
+        'TAXES, TIPS, FEES & TOTALS (all integer cents, 0 if not shown):',
+        '- `taxCents`: sum of ALL tax lines (e.g., GST + PST, HST, VAT, sales tax, state + local tax).',
+        '- `tipCents`: actual printed tip, gratuity, or auto-gratuity. Do NOT use suggested tip tables/amounts (e.g., 15%/18%/20% suggestions) at the bottom of a receipt.',
+        '- `feesCents`: sum of other non-tax, non-tip charges such as service fees, mandatory service charges (if not labeled gratuity/tip), delivery fees, bag fees, bottle/container deposits, CRV, or eco/recycling fees. Do NOT also list these in `items`.',
+        '- `subtotalCents`: printed subtotal after item discounts and before tax/tip (may or may not include fees depending on the receipt; 0 if not shown).',
+        '- `totalCents`: final printed grand total (0 if not shown).',
+        '',
+        'STRICT EXCLUSIONS FROM `items`:',
+        '- Never put subtotal, tax, tip, gratuity, service charges, fees, deposits, order discounts, total, balance due, amount due, payment method (cash/card/Visa/etc.), or change lines in `items`.',
+        '',
+        'CONSISTENCY CHECK:',
+        '- Before responding, verify:',
+        '  1. Each item\'s `unitPriceCents` is pre-discount so `sum(quantity * unitPriceCents - discountCents) - orderDiscountCents` matches `subtotalCents` (allowing for fees if printed inside subtotal).',
+        '  2. `subtotalCents + taxCents + tipCents + feesCents` is close to `totalCents` when printed (do not double-count fees already included in `subtotalCents`).',
+        '  3. If a discount appears to belong to the item directly above it, link it to that item instead of `orderDiscountCents`.',
+      ].join('\n');
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
@@ -323,7 +370,7 @@ async function startServer() {
           },
           {
             type: 'text',
-            text: 'Extract the merchant, currency symbol, itemized line items with pre-discount unitPriceCents and any line discountCents (including Costco-style discounts printed right under an item with a trailing minus like 4.00-), orderDiscountCents, taxCents, tipCents, subtotalCents, and totalCents from this receipt. Exclude subtotal, tax, tip, and total from items.',
+            text: 'Extract the receipt data from this image following the system instructions.',
           },
         ],
         store: false,
@@ -346,15 +393,21 @@ async function startServer() {
               },
               items: {
                 type: 'array',
-                description: 'Purchased line items only (no subtotal, tax, tip, total, or separate discount rows).',
+                description: 'Purchased line items only (no subtotal, tax, tip, fees, deposits, total, or separate discount rows).',
                 items: {
                   type: 'object',
                   properties: {
-                    name: { type: 'string', description: 'Short clean item name.' },
-                    quantity: { type: 'integer', description: 'Quantity purchased (default 1).' },
+                    name: {
+                      type: 'string',
+                      description: 'Printed item name with codes, barcodes, leading quantities, and trailing tax flags stripped.',
+                    },
+                    quantity: {
+                      type: 'integer',
+                      description: 'Quantity purchased (default 1; use 1 for weighted items).',
+                    },
                     unitPriceCents: {
                       type: 'integer',
-                      description: 'Pre-discount price per single unit in integer cents (e.g., 1450 for $14.50).',
+                      description: 'Pre-discount price per single unit in integer cents (extended total for weighted items).',
                     },
                     discountCents: {
                       type: 'integer',
@@ -370,11 +423,15 @@ async function startServer() {
               },
               taxCents: {
                 type: 'integer',
-                description: 'Total tax in integer cents (0 if none).',
+                description: 'Sum of all tax lines in integer cents (0 if none).',
               },
               tipCents: {
                 type: 'integer',
-                description: 'Printed tip or gratuity in integer cents (0 if none).',
+                description: 'Actual printed tip or gratuity in integer cents (0 if none; ignore suggested tip tables).',
+              },
+              feesCents: {
+                type: 'integer',
+                description: 'Sum of other charges such as service fees, delivery fees, bag fees, bottle/container deposits, CRV, or eco fees in integer cents (0 if none).',
               },
               subtotalCents: {
                 type: 'integer',
@@ -392,6 +449,7 @@ async function startServer() {
               'orderDiscountCents',
               'taxCents',
               'tipCents',
+              'feesCents',
               'subtotalCents',
               'totalCents',
             ],

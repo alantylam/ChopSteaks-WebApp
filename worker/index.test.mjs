@@ -140,6 +140,7 @@ test('normalizeCurrency and sanitizeScannedReceipt clean currency, cents, and ex
     ],
     taxCents: 425,
     tipCents: 1200,
+    feesCents: 0,
     discountTotalCents: 0,
     orderDiscountCents: 0,
     subtotalCents: 0,
@@ -326,6 +327,7 @@ test('POST /api/scan-receipt validates auth, MIME types, payload size, and parse
     items: [{ name: 'Wagyu Burger', quantity: 2, unitPriceCents: 2400 }],
     taxCents: 624,
     tipCents: 720,
+    feesCents: 0,
     discountTotalCents: 0,
     orderDiscountCents: 0,
     subtotalCents: 0,
@@ -427,6 +429,7 @@ test('sanitizeScannedReceipt handles Costco item discounts, non-divisible qty, a
     ],
     taxCents: 0,
     tipCents: 0,
+    feesCents: 0,
     discountTotalCents: 901,
     orderDiscountCents: 0,
     subtotalCents: 6398,
@@ -540,3 +543,209 @@ test('handleScanReceipt retries once with gemini-2.5-flash when a lite model has
   assert.equal(payload.subtotalMismatchCents, 0);
   assert.equal(payload.warning, null);
 });
+
+test('sanitizeScannedReceipt supports feesCents inside/outside subtotal and excludes fee item rows', () => {
+  // Case 1: Fees printed outside subtotal (e.g., bottle deposit / eco fee below subtotal)
+  const outsideSubtotal = sanitizeScannedReceipt({
+    merchant: 'Local Market',
+    currency: 'C$',
+    items: [
+      { name: 'Sparkling Water 12pk', quantity: 1, unitPriceCents: 699, discountCents: 0 },
+      { name: 'Bottle Deposit', quantity: 1, unitPriceCents: 120, discountCents: 0 },
+      { name: 'Eco Fee', quantity: 1, unitPriceCents: 15, discountCents: 0 },
+    ],
+    feesCents: 135,
+    orderDiscountCents: 0,
+    taxCents: 84,
+    tipCents: 0,
+    subtotalCents: 699,
+    totalCents: 918,
+  });
+  assert.equal(outsideSubtotal.items.length, 1);
+  assert.equal(outsideSubtotal.feesCents, 135);
+  assert.equal(outsideSubtotal.subtotalMismatchCents, 0);
+  assert.equal(outsideSubtotal.warning, null);
+
+  // Case 2: Fees included inside subtotal (e.g., restaurant/delivery subtotal)
+  const insideSubtotal = sanitizeScannedReceipt({
+    merchant: 'Delivery App',
+    currency: '$',
+    items: [{ name: 'Ramen', quantity: 1, unitPriceCents: 1600, discountCents: 0 }],
+    feesCents: 399,
+    orderDiscountCents: 0,
+    taxCents: 160,
+    tipCents: 300,
+    subtotalCents: 1999,
+    totalCents: 2459,
+  });
+  assert.equal(insideSubtotal.feesCents, 399);
+  assert.equal(insideSubtotal.subtotalMismatchCents, 0);
+  assert.equal(insideSubtotal.warning, null);
+
+  // Case 3: No printed subtotal — compare against totalCents including feesCents
+  const totalOnly = sanitizeScannedReceipt({
+    merchant: 'Cafe',
+    currency: '$',
+    items: [{ name: 'Latte', quantity: 1, unitPriceCents: 550, discountCents: 0 }],
+    feesCents: 25,
+    orderDiscountCents: 0,
+    taxCents: 46,
+    tipCents: 100,
+    subtotalCents: 0,
+    totalCents: 721,
+  });
+  assert.equal(totalOnly.feesCents, 25);
+  assert.equal(totalOnly.subtotalMismatchCents, 0);
+  assert.equal(totalOnly.warning, null);
+
+  // Case 4: Dollar fallback (`fees`), invalid/negative clamping, and real mismatch warning
+  const dollarFallback = sanitizeScannedReceipt({
+    merchant: 'Takeout',
+    currency: '$',
+    items: [{ name: 'Noodles', quantity: 1, unitPriceCents: 1500, discountCents: 0 }],
+    fees: 2.5,
+    taxCents: 150,
+    tipCents: 0,
+    subtotalCents: 1500,
+    totalCents: 1900,
+  });
+  assert.equal(dollarFallback.feesCents, 250);
+  assert.equal(dollarFallback.subtotalMismatchCents, 0);
+  assert.equal(dollarFallback.warning, null);
+
+  const invalidFees = sanitizeScannedReceipt({
+    merchant: 'Shop',
+    currency: '$',
+    items: [{ name: 'Book', quantity: 1, unitPriceCents: 1000, discountCents: 0 }],
+    feesCents: -50,
+    taxCents: 0,
+    tipCents: 0,
+    subtotalCents: 1000,
+    totalCents: 1000,
+  });
+  assert.equal(invalidFees.feesCents, 0);
+  assert.equal(invalidFees.subtotalMismatchCents, 0);
+
+  const mismatchWithFees = sanitizeScannedReceipt({
+    merchant: 'Bistro',
+    currency: '$',
+    items: [{ name: 'Pasta', quantity: 1, unitPriceCents: 1200, discountCents: 0 }],
+    feesCents: 200,
+    orderDiscountCents: 100,
+    taxCents: 100,
+    tipCents: 0,
+    subtotalCents: 2000,
+    totalCents: 2100,
+  });
+  assert.equal(mismatchWithFees.feesCents, 200);
+  assert.equal(mismatchWithFees.subtotalMismatchCents, -700);
+  assert.match(mismatchWithFees.warning ?? '', /order-level discount/);
+  assert.match(mismatchWithFees.warning ?? '', /differ from the printed subtotal/);
+});
+
+test('sanitizeScannedReceipt excludes all fee, deposit, and auto-gratuity item rows', () => {
+  const result = sanitizeScannedReceipt({
+    merchant: 'Corner Store',
+    currency: '$',
+    items: [
+      { name: 'Orange Juice', quantity: 1, unitPriceCents: 499, discountCents: 0 },
+      { name: 'Auto-Gratuity', quantity: 1, unitPriceCents: 100, discountCents: 0 },
+      { name: 'Delivery Fee', quantity: 1, unitPriceCents: 399, discountCents: 0 },
+      { name: 'Bag Fee', quantity: 1, unitPriceCents: 10, discountCents: 0 },
+      { name: 'Bottle Deposit', quantity: 1, unitPriceCents: 50, discountCents: 0 },
+      { name: 'Container Deposit', quantity: 1, unitPriceCents: 25, discountCents: 0 },
+      { name: 'CRV', quantity: 1, unitPriceCents: 15, discountCents: 0 },
+      { name: 'Eco Fee', quantity: 1, unitPriceCents: 20, discountCents: 0 },
+      { name: 'Recycling Fee', quantity: 1, unitPriceCents: 30, discountCents: 0 },
+    ],
+    feesCents: 649,
+    taxCents: 0,
+    tipCents: 0,
+    subtotalCents: 499,
+    totalCents: 1148,
+  });
+
+  assert.deepEqual(result.items, [
+    { name: 'Orange Juice', quantity: 1, unitPriceCents: 499 },
+  ]);
+  assert.equal(result.feesCents, 649);
+  assert.equal(result.subtotalMismatchCents, 0);
+});
+
+test('handleScanReceipt sends structured receipt-agnostic prompt and feesCents schema to Gemini', async () => {
+  let capturedBody = null;
+  const mockFetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    merchant: 'Grocery Store',
+                    currency: '$',
+                    items: [{ name: 'BANANAS 1.42 kg', quantity: 1, unitPriceCents: 567, discountCents: 0 }],
+                    orderDiscountCents: 0,
+                    taxCents: 0,
+                    tipCents: 0,
+                    feesCents: 10,
+                    subtotalCents: 567,
+                    totalCents: 577,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  const req = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+  });
+
+  const res = await handleScanReceipt(
+    req,
+    {
+      GEMINI_API_KEY: 'test-key',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
+      GEMINI_FALLBACK_MODEL: 'gemini-3.5-flash-lite',
+      REQUIRE_FIREBASE_AUTH: 'false',
+    },
+    null,
+    mockFetch,
+  );
+
+  assert.equal(res.status, 200);
+  assert.ok(capturedBody, 'Expected Gemini request body');
+
+  const systemText = capturedBody.systemInstruction.parts[0].text;
+  assert.ok(systemText.includes('\nCURRENCY:\n'));
+  assert.ok(systemText.includes('\nLINE ITEMS (`items`):\n'));
+  assert.ok(systemText.includes('\nDISCOUNTS:\n'));
+  assert.ok(systemText.includes('\nTAXES, TIPS, FEES & TOTALS'));
+  assert.ok(systemText.includes('\nSTRICT EXCLUSIONS FROM `items`:\n'));
+  assert.ok(systemText.includes('\nCONSISTENCY CHECK:\n'));
+  assert.doesNotMatch(systemText, /costco|tpd\//i);
+
+  const userText = capturedBody.contents[0].parts.find((p) => typeof p.text === 'string')?.text;
+  assert.equal(
+    userText,
+    'Extract the receipt data from this image following the system instructions.',
+  );
+
+  const schema = capturedBody.generationConfig.responseSchema;
+  assert.ok(schema.properties.feesCents);
+  assert.ok(schema.required.includes('feesCents'));
+
+  const payload = await res.json();
+  assert.equal(payload.feesCents, 10);
+  assert.equal(payload.subtotalMismatchCents, 0);
+});
+

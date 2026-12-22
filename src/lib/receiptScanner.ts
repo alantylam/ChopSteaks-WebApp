@@ -12,6 +12,7 @@ export interface ScannedReceiptResult {
   }[];
   taxCents: number;
   tipCents: number;
+  feesCents?: number;
   discountTotalCents?: number;
   orderDiscountCents?: number;
   subtotalCents?: number;
@@ -161,6 +162,7 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
     items: Array.isArray(data.items) ? data.items : [],
     taxCents: typeof data.taxCents === 'number' ? data.taxCents : 0,
     tipCents: typeof data.tipCents === 'number' ? data.tipCents : 0,
+    feesCents: typeof data.feesCents === 'number' ? data.feesCents : 0,
     discountTotalCents: typeof data.discountTotalCents === 'number' ? data.discountTotalCents : 0,
     orderDiscountCents: typeof data.orderDiscountCents === 'number' ? data.orderDiscountCents : 0,
     subtotalCents: typeof data.subtotalCents === 'number' ? data.subtotalCents : 0,
@@ -175,6 +177,7 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
     requestId,
     durationMs: Date.now() - startedAtMs,
     itemCount: result.items.length,
+    feesCents: result.feesCents,
     discountTotalCents: result.discountTotalCents,
     orderDiscountCents: result.orderDiscountCents,
     subtotalMismatchCents: result.subtotalMismatchCents,

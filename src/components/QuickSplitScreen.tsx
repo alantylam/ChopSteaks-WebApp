@@ -264,6 +264,16 @@ export function QuickSplitScreen({
         unitPriceCents: it.unitPriceCents,
         claimedBy: [],
       }));
+      const feesCents = result.feesCents ?? 0;
+      if (feesCents > 0) {
+        scannedItems.push({
+          id: generateId('itm'),
+          name: 'Fees & Charges',
+          quantity: 1,
+          unitPriceCents: feesCents,
+          claimedBy: [],
+        });
+      }
       setItems((prev) => [...prev, ...scannedItems]);
       if (result.taxCents > 0) {
         setTaxInput(centsToInputString(result.taxCents));
@@ -272,12 +282,16 @@ export function QuickSplitScreen({
         setTipPercent(-1);
         setManualTipInput(centsToInputString(result.tipCents));
       }
-      const discountNote =
-        (result.discountTotalCents ?? 0) > 0
-          ? ` (incl. ${formatCents(result.discountTotalCents ?? 0, result.currency)} in discounts)`
-          : '';
+      const notes: string[] = [];
+      if ((result.discountTotalCents ?? 0) > 0) {
+        notes.push(`${formatCents(result.discountTotalCents ?? 0, result.currency)} in discounts`);
+      }
+      if (feesCents > 0) {
+        notes.push(`${formatCents(feesCents, result.currency)} in fees`);
+      }
+      const noteSuffix = notes.length > 0 ? ` (incl. ${notes.join(', ')})` : '';
       setScanSuccess(
-        `Scanned ${scannedItems.length} item${scannedItems.length === 1 ? '' : 's'} from ${result.merchant}${discountNote}. Tap a person below, then tap items to claim.`,
+        `Scanned ${result.items.length} item${result.items.length === 1 ? '' : 's'} from ${result.merchant}${noteSuffix}. Tap a person below, then tap items to claim.`,
       );
       if (result.warning) {
         setScanWarning(result.warning);
