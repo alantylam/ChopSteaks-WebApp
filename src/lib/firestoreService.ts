@@ -183,6 +183,7 @@ export function subscribeUserSplits(
           items: Array.isArray(data.items) ? (data.items as ReceiptItem[]) : [],
           taxCents: Math.round(Number(data.taxCents || 0)),
           tipCents: Math.round(Number(data.tipCents || 0)),
+          feesCents: Math.round(Number(data.feesCents || 0)),
           tipPercent: Math.round(Number(data.tipPercent ?? -1)),
           paidById: String(data.paidById || ''),
           totalCents: Math.round(Number(data.totalCents || 0)),
@@ -210,6 +211,7 @@ export async function saveReceiptSplit(params: {
   items: ReceiptItem[];
   taxCents: number;
   tipCents: number;
+  feesCents?: number;
   tipPercent: number;
   paidById: string;
   totalCents: number;
@@ -247,6 +249,7 @@ export async function saveReceiptSplit(params: {
     items: cleanItems,
     taxCents: Math.max(0, Math.min(100_000_000, Math.round(params.taxCents))),
     tipCents: Math.max(0, Math.min(100_000_000, Math.round(params.tipCents))),
+    feesCents: Math.max(0, Math.min(100_000_000, Math.round(params.feesCents ?? 0))),
     tipPercent: Math.max(-1, Math.min(100, Math.round(params.tipPercent))),
     paidById: safePaidById,
     totalCents: Math.max(0, Math.min(200_000_000, Math.round(params.totalCents))),

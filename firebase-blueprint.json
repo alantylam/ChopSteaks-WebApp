@@ -101,6 +101,10 @@
         "tipCents": {
           "type": "integer"
         },
+        "feesCents": {
+          "type": "integer",
+          "description": "Optional non-tax, non-tip receipt fees/deposits in integer cents."
+        },
         "tipPercent": {
           "type": "integer"
         },

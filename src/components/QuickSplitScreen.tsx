@@ -109,6 +109,9 @@ export function QuickSplitScreen({
   const [taxInput, setTaxInput] = useState(
     existingSplit ? centsToInputString(existingSplit.taxCents) : '',
   );
+  const [feesInput, setFeesInput] = useState(
+    existingSplit?.feesCents ? centsToInputString(existingSplit.feesCents) : '',
+  );
   const [tipPercent, setTipPercent] = useState<number>(() => {
     if (existingSplit) return existingSplit.tipPercent;
     const def = profile.defaultTipPercent;
@@ -185,6 +188,7 @@ export function QuickSplitScreen({
   );
 
   const taxCents = useMemo(() => parseCurrencyToCents(taxInput), [taxInput]);
+  const feesCents = useMemo(() => parseCurrencyToCents(feesInput), [feesInput]);
 
   // Auto-recalculate tip when a preset percentage is active
   const tipCents = useMemo(() => {
@@ -201,9 +205,10 @@ export function QuickSplitScreen({
         items,
         taxCents,
         tipCents,
+        feesCents,
         paidById,
       }),
-    [participants, items, taxCents, tipCents, paidById],
+    [participants, items, taxCents, tipCents, feesCents, paidById],
   );
 
   const personTotalsMap = useMemo(() => {
@@ -262,19 +267,13 @@ export function QuickSplitScreen({
         unitPriceCents: it.unitPriceCents,
         claimedBy: [],
       }));
-      const feesCents = result.feesCents ?? 0;
-      if (feesCents > 0) {
-        scannedItems.push({
-          id: generateId('itm'),
-          name: 'Fees & Charges',
-          quantity: 1,
-          unitPriceCents: feesCents,
-          claimedBy: [],
-        });
-      }
+      const scannedFeesCents = result.feesCents ?? 0;
       setItems((prev) => [...prev, ...scannedItems]);
       if (result.taxCents > 0) {
         setTaxInput(centsToInputString(result.taxCents));
+      }
+      if (scannedFeesCents > 0) {
+        setFeesInput(centsToInputString(scannedFeesCents));
       }
       if (result.tipCents > 0) {
         setTipPercent(-1);
@@ -284,8 +283,8 @@ export function QuickSplitScreen({
       if ((result.discountTotalCents ?? 0) > 0) {
         notes.push(`${formatCents(result.discountTotalCents ?? 0, result.currency)} in discounts`);
       }
-      if (feesCents > 0) {
-        notes.push(`${formatCents(feesCents, result.currency)} in fees`);
+      if (scannedFeesCents > 0) {
+        notes.push(`${formatCents(scannedFeesCents, result.currency)} in fees`);
       }
       const noteSuffix = notes.length > 0 ? ` (incl. ${notes.join(', ')})` : '';
       setScanSuccess(
@@ -475,6 +474,7 @@ export function QuickSplitScreen({
         items,
         taxCents,
         tipCents,
+        feesCents,
         tipPercent,
         paidById,
         totalCents: calc.grandTotalCents,
@@ -1153,10 +1153,10 @@ export function QuickSplitScreen({
         )}
       </section>
 
-      {/* Tax & Tip Section */}
+      {/* Tax, Fees & Tip Section */}
       <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
         <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-          Tax & Tip
+          Tax, Fees & Tip
         </h2>
 
         {/* Quick Tip Presets */}
@@ -1188,7 +1188,7 @@ export function QuickSplitScreen({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label
               htmlFor="split-tax"
@@ -1208,6 +1208,24 @@ export function QuickSplitScreen({
           </div>
 
           <div>
+            <label
+              htmlFor="split-fees"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+            >
+              Fees ({currency})
+            </label>
+            <input
+              id="split-fees"
+              type="text"
+              inputMode="decimal"
+              value={feesInput}
+              onChange={(e) => setFeesInput(e.target.value)}
+              placeholder="0.00"
+              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div className="col-span-2 sm:col-span-1">
             <label
               htmlFor="split-tip-manual"
               className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
@@ -1278,6 +1296,7 @@ export function QuickSplitScreen({
                     {row.itemCount} item{row.itemCount === 1 ? '' : 's'} · tax{' '}
                     {formatCents(row.taxCents, currency)} · tip{' '}
                     {formatCents(row.tipCents, currency)}
+                    {calc.feesCents > 0 ? ` · fees ${formatCents(row.feesCents, currency)}` : ''}
                   </p>
                 </div>
               </div>

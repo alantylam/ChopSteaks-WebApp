@@ -200,3 +200,36 @@ test('formatSplitShareText summarizes payer and per-person breakdowns', () => {
   assert.match(text, /Paid by: Alice/);
   assert.match(text, /Alice \(Paid\): \$25\.00 \(1 item, tax \$2\.00, tip \$3\.00\)/);
 });
+
+test('computeSplitBreakdown allocates feesCents proportionally with zero drift and includes in share text', () => {
+  const participants = [
+    { id: 'p1', name: 'Alice', colorIndex: 0, linkedMemberId: '' },
+    { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+  ];
+  const items = [
+    { id: 'i1', name: 'Entree A', quantity: 1, unitPriceCents: 3000, claimedBy: ['p1'] },
+    { id: 'i2', name: 'Entree B', quantity: 1, unitPriceCents: 1000, claimedBy: ['p2'] },
+  ];
+
+  const calc = computeSplitBreakdown({
+    participants,
+    items,
+    taxCents: 400,
+    tipCents: 400,
+    feesCents: 200,
+    paidById: 'p1',
+  });
+
+  assert.equal(calc.feesCents, 200);
+  assert.equal(calc.grandTotalCents, 5000);
+  assert.equal(calc.perPerson[0].feesCents, 150);
+  assert.equal(calc.perPerson[1].feesCents, 50);
+  assert.equal(
+    calc.perPerson.reduce((sum, p) => sum + p.totalCents, 0),
+    calc.grandTotalCents,
+  );
+
+  const text = formatSplitShareText({ title: 'Delivery', currency: '$', paidById: 'p1' }, calc);
+  assert.match(text, /fees \$1\.50/);
+  assert.match(text, /fees \$0\.50/);
+});
