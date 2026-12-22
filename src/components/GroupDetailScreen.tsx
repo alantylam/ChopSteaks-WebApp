@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion, type PanInfo } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -566,44 +566,46 @@ export function GroupDetailScreen({
       </TiltHeroCard>
 
       {/* Three Segmented Tabs with Sliding Pill */}
-      <div
-        role="tablist"
-        aria-label="Group sections"
-        className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
-      >
-        {(
-          [
-            { id: 'expenses', label: `Expenses (${expenses.length})` },
-            { id: 'balances', label: 'Balances' },
-            { id: 'settle', label: `Settle Up (${transfers.length})` },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleSelectTab(tab.id)}
-              className={`relative py-2.5 px-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap truncate min-h-[42px] ${
-                active
-                  ? 'text-[#1C1917] dark:text-[#F5F5F4]'
-                  : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="group-detail-tab"
-                  transition={APPLE_SPRING}
-                  className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_1px_4px_rgba(28,25,23,0.1)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]"
-                />
-              )}
-              <span className="relative z-10">{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <LayoutGroup id="group-detail-tabs">
+        <div
+          role="tablist"
+          aria-label="Group sections"
+          className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
+        >
+          {(
+            [
+              { id: 'expenses', label: `Expenses (${expenses.length})` },
+              { id: 'balances', label: 'Balances' },
+              { id: 'settle', label: `Settle Up (${transfers.length})` },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTab(tab.id)}
+                className={`relative min-w-0 py-2.5 px-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer min-h-[42px] ${
+                  active
+                    ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                    : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="group-detail-tab"
+                    transition={APPLE_SPRING}
+                    className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_1px_4px_rgba(28,25,23,0.1)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]"
+                  />
+                )}
+                <span className="relative z-10 block truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
 
       {/* Sliding Tab Panels (Expenses / Balances / Settle Up) */}
       <div className="relative overflow-x-clip -mx-1 px-1 py-1 -my-1">
