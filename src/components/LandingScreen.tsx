@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowLeftRight,
   Camera,
-  CheckCircle2,
   Loader2,
   Sparkles,
 } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
 import appIcon from '../assets/app-icon.png';
+import { APPLE_EASE, APPLE_SPRING, SettlementRing, TiltHeroCard } from './MotionPrimitives';
 
 export function LandingScreen() {
   const [signingIn, setSigningIn] = useState(false);
@@ -28,41 +29,87 @@ export function LandingScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-blueprint-grid relative overflow-hidden flex flex-col items-center justify-center px-4 py-12">
-      {/* Soft radial frosted blur backdrop */}
-      <div
+    <div className="min-h-screen bg-cupertino-canvas relative overflow-hidden flex flex-col items-center justify-center px-4 py-12">
+      {/* Subtle warm editorial ambient orbs */}
+      <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full bg-white/80 dark:bg-[#151E1B]/80 blur-3xl"
+        animate={{ scale: [1, 1.06, 1], opacity: [0.55, 0.72, 0.55] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[420px] rounded-full bg-[#FAD2C2]/45 dark:bg-[#D96B52]/15 blur-3xl"
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1.04, 1, 1.04], opacity: [0.45, 0.65, 0.45] }}
+        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute bottom-0 right-1/4 w-[420px] h-[340px] rounded-full bg-[#DCE6D9]/55 dark:bg-[#2D7A5E]/15 blur-3xl"
       />
 
       <div className="relative z-10 w-full max-w-[540px] flex flex-col items-center text-center">
         {/* Brand lockup */}
-        <div className="inline-flex items-center gap-2.5 mb-7">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: APPLE_EASE }}
+          className="inline-flex items-center gap-2.5 mb-7"
+        >
           <img
             src={appIcon}
             alt="ChopSteaks"
-            className="w-11 h-11 rounded-2xl shadow-md shadow-emerald-900/20 object-cover"
+            className="w-10 h-10 rounded-2xl shadow-sm shadow-[#1C1917]/15 object-cover"
           />
-          <span className="font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+          <span className="font-display text-2xl font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
             ChopSteaks
           </span>
-        </div>
+        </motion.div>
 
         {/* Hero Headline */}
-        <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1] text-balance mb-4">
+        <motion.h1
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.06, ease: APPLE_EASE }}
+          className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[#1C1917] dark:text-[#F5F5F4] leading-[1.08] text-balance mb-4"
+        >
           Split bills in seconds.
-        </h1>
+        </motion.h1>
 
-        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-md leading-relaxed mb-8">
-          Split receipts in seconds. Keep group trips fair to the cent.
-        </p>
+        <motion.p
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.12, ease: APPLE_EASE }}
+          className="text-base sm:text-lg text-[#78716C] dark:text-[#A8A29E] max-w-md leading-relaxed mb-8"
+        >
+          Scan receipts with AI, tap dishes per person, and keep group trips fair to the exact cent.
+        </motion.p>
+
+        {/* Interactive Tactile Preview Card */}
+        <div className="w-full mb-8">
+          <TiltHeroCard className="p-5 sm:p-6 text-left">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#57534E] dark:text-[#D6D3CD]/80">
+                  Open Splits
+                </p>
+                <div className="font-money text-3xl sm:text-4xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAF9F6] mt-1">
+                  $248.50
+                </div>
+                <p className="text-xs font-medium text-[#57534E] dark:text-[#D6D3CD]/75 mt-2">
+                  Proportional tax &amp; tip · Zero penny drift
+                </p>
+              </div>
+              <SettlementRing percentage={68} size={82} strokeWidth={6.5} />
+            </div>
+          </TiltHeroCard>
+        </div>
 
         {/* Pill-shaped Google Sign-In CTA */}
-        <button
+        <motion.button
           type="button"
           onClick={handleSignIn}
           disabled={signingIn}
-          className="inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-base shadow-lg shadow-slate-900/15 dark:shadow-black/30 transition-all active:scale-[0.98] disabled:opacity-70 cursor-pointer min-h-[52px]"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.97 }}
+          transition={APPLE_SPRING}
+          className="inline-flex items-center justify-center gap-3 px-8 py-3.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-semibold text-base shadow-[0_14px_32px_-12px_rgba(28,25,23,0.35)] dark:shadow-black/40 transition-colors disabled:opacity-70 cursor-pointer min-h-[52px]"
         >
           {signingIn ? (
             <Loader2 className="w-5 h-5 animate-spin" />
@@ -87,64 +134,69 @@ export function LandingScreen() {
             </svg>
           )}
           <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
-        </button>
+        </motion.button>
 
-        <p className="mt-3.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Free forever · Syncs across your devices
+        <p className="mt-3.5 text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
+          Free forever · Syncs across desktop &amp; mobile
         </p>
 
         {error && (
-          <div className="mt-4 w-full rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-4 py-3 text-sm text-[#E85D4A] dark:text-rose-300">
+          <div className="mt-4 w-full rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/15 border border-[#D96B52]/30 px-4 py-3 text-sm text-[#B8543B] dark:text-[#F09A84]">
             {error}
           </div>
         )}
 
-        {/* White Floating Card Highlighting the 3 Core Features */}
-        <div className="mt-9 w-full bg-white/95 dark:bg-[#151E1B]/95 backdrop-blur-md rounded-3xl border border-emerald-100/90 dark:border-slate-800 shadow-[0_14px_40px_-14px_rgba(15,23,42,0.12)] p-6 text-left">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+        {/* Ceramic Feature Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.22, ease: APPLE_EASE }}
+          className="mt-9 w-full cupertino-card rounded-[28px] p-6 text-left"
+        >
+          <div className="divide-y divide-[#1C1917]/[0.06] dark:divide-white/[0.07]">
             <div className="flex items-start gap-4 pb-4">
-              <span className="w-10 h-10 rounded-2xl bg-emerald-100/90 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] flex items-center justify-center shrink-0">
                 <Camera className="w-5 h-5" />
               </span>
               <div>
-                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                   AI Receipt Scanner
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-0.5 leading-snug">
                   Snap or drop any receipt photo to extract items, tax, and tip automatically.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-4 py-4">
-              <span className="w-10 h-10 rounded-2xl bg-blue-100/90 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-full bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5" />
               </span>
               <div>
-                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                   1-Tap Itemized Splits
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-0.5 leading-snug">
                   Tap dishes per person with proportional tax, tip, and zero penny drift.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-4 pt-4">
-              <span className="w-10 h-10 rounded-2xl bg-rose-100/90 dark:bg-rose-950/70 text-[#E85D4A] dark:text-rose-400 flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-full bg-[#F6EFE2] dark:bg-amber-950/60 text-[#A67128] dark:text-amber-300 flex items-center justify-center shrink-0">
                 <ArrowLeftRight className="w-5 h-5" />
               </span>
               <div>
-                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                   Smart Group Settle-Up
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-0.5 leading-snug">
                   Share an invite code for trips and settle everyone in the fewest transfers.
                 </p>
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

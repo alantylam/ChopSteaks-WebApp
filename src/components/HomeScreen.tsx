@@ -1,13 +1,11 @@
+import { motion } from 'framer-motion';
 import {
   Camera,
-  CheckCircle2,
   ChevronRight,
-  Clock,
   Plus,
   Receipt,
-  Scissors,
+  ScanLine,
   Trash2,
-  Users,
 } from 'lucide-react';
 import type {
   ExpenseGroup,
@@ -18,9 +16,14 @@ import {
   formatCents,
   formatRelativeTime,
   getFirstName,
-  hashToColorIndex,
 } from '../lib/math';
-import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
+import { AvatarStack, GroupCategoryBadge } from './AvatarBadge';
+import {
+  APPLE_EASE,
+  APPLE_SPRING,
+  SettlementRing,
+  TiltHeroCard,
+} from './MotionPrimitives';
 
 interface HomeScreenProps {
   profile: UserProfile;
@@ -45,160 +48,139 @@ export function HomeScreen({
   onOpenGroups,
   onOpenGroupDetail,
   onOpenCreateGroup,
-  onOpenSettings,
   onToggleSplitStatus,
   onDeleteSplit,
 }: HomeScreenProps) {
   const openSplits = splits.filter((s) => s.status === 'open');
   const settledSplits = splits.filter((s) => s.status === 'settled');
   const openTotalCents = openSplits.reduce((sum, s) => sum + s.totalCents, 0);
+  const settledPercent =
+    splits.length > 0 ? Math.round((settledSplits.length / splits.length) * 100) : 100;
   const firstName = getFirstName(profile.billDisplayName || profile.displayName);
 
   return (
-    <div className="space-y-6 pb-24 md:pb-12">
-      {/* Top Bar */}
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 min-w-0 truncate">
+    <div className="space-y-6 pb-28 md:pb-14">
+      {/* Subtle Editorial Greeting */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, ease: APPLE_EASE }}
+        className="flex items-baseline justify-between gap-3"
+      >
+        <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4] truncate">
           Welcome back, {firstName}
         </h1>
+        <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E] shrink-0">
+          {openSplits.length} open
+        </span>
+      </motion.div>
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="Open Settings"
-          className="rounded-full p-0.5 hover:ring-2 hover:ring-emerald-500/50 transition-all cursor-pointer shrink-0"
-        >
-          <AvatarBadge
-            name={profile.displayName}
-            colorIndex={hashToColorIndex(profile.uid)}
-            photoURL={profile.photoURL}
-            size="md"
+      {/* Apple Card-inspired Warm Ceramic Hero Card */}
+      <TiltHeroCard className="p-6 sm:p-7">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#57534E] dark:text-[#D6D3CD]/80">
+              Open Splits
+            </p>
+            <div className="font-money text-4xl sm:text-[44px] font-bold tracking-tight text-[#1C1917] dark:text-[#FAF9F6] mt-1.5 leading-none">
+              {formatCents(openTotalCents, profile.defaultCurrency)}
+            </div>
+            <p className="text-xs sm:text-sm font-medium text-[#57534E] dark:text-[#D6D3CD]/80 mt-3.5">
+              Across {groups.length} active group{groups.length === 1 ? '' : 's'} ·{' '}
+              {settledSplits.length} settled
+            </p>
+          </div>
+
+          <SettlementRing
+            percentage={settledPercent}
+            label={splits.length === 0 ? 'all clear' : 'settled'}
+            size={92}
+            strokeWidth={7}
           />
-        </button>
-      </header>
-
-      {/* Pastel-Mint Gradient Hero Card */}
-      <section className="rounded-3xl bg-gradient-to-br from-emerald-100/95 via-[#E4F7EE] to-teal-50/90 dark:from-emerald-950/80 dark:via-[#122620] dark:to-[#132126] border border-emerald-200/70 dark:border-emerald-800/50 shadow-[0_10px_30px_-14px_rgba(5,150,105,0.22)] p-6">
-        <p className="text-sm font-medium text-emerald-900/80 dark:text-emerald-200/80">
-          Open Receipt Splits
-        </p>
-        <div className="font-money text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mt-1.5">
-          {formatCents(openTotalCents, profile.defaultCurrency)}
         </div>
+      </TiltHeroCard>
 
-        {/* Summary Pills */}
-        <div className="flex flex-wrap items-center gap-2 mt-5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 dark:bg-slate-900/60 border border-emerald-200/60 dark:border-emerald-800/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <Clock className="w-3.5 h-3.5" />
-            <span className="font-money">{openSplits.length}</span> open
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 dark:bg-slate-900/60 border border-emerald-200/60 dark:border-emerald-800/50 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="font-money">{settledSplits.length}</span> settled
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 dark:bg-slate-900/60 border border-emerald-200/60 dark:border-emerald-800/50 text-xs font-semibold text-blue-700 dark:text-blue-300">
-            <Users className="w-3.5 h-3.5" />
-            <span className="font-money">{groups.length}</span> active group{groups.length === 1 ? '' : 's'}
-          </span>
-        </div>
-      </section>
-
-      {/* Two Quick-Action Tiles */}
-      <section className="grid grid-cols-2 gap-3.5">
-        <button
+      {/* Two Primary Tactile Pill Action Buttons */}
+      <section className="grid grid-cols-2 gap-3">
+        <motion.button
           type="button"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.97 }}
+          transition={APPLE_SPRING}
           onClick={() => onOpenQuickSplit({ autoScan: true })}
-          className="group text-left bg-white dark:bg-[#151E1B] hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display font-semibold text-sm sm:text-[15px] shadow-[0_10px_24px_-12px_rgba(28,25,23,0.45)] cursor-pointer min-h-[50px]"
         >
-          <span className="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-            <Camera className="w-5 h-5" />
-          </span>
-          <div className="font-display font-bold text-base text-slate-900 dark:text-white">
-            Scan Receipt
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            AI photo or upload
-          </p>
-        </button>
+          <ScanLine className="w-[18px] h-[18px] shrink-0" />
+          <span>Scan Receipt</span>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.97 }}
+          transition={APPLE_SPRING}
           onClick={() => onOpenQuickSplit({ autoScan: false })}
-          className="group text-left bg-white dark:bg-[#151E1B] hover:bg-blue-50/40 dark:hover:bg-blue-950/30 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-full cupertino-card hover:border-[#1C1917]/20 dark:hover:border-white/20 text-[#1C1917] dark:text-[#F5F5F4] font-display font-semibold text-sm sm:text-[15px] cursor-pointer min-h-[50px]"
         >
-          <span className="w-11 h-11 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-            <Scissors className="w-5 h-5" />
-          </span>
-          <div className="font-display font-bold text-base text-slate-900 dark:text-white">
-            Quick Split
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Start manual bill
-          </p>
-        </button>
+          <Plus className="w-[18px] h-[18px] shrink-0" />
+          <span>Quick Split</span>
+        </motion.button>
       </section>
 
-      {/* Horizontal Your Groups Carousel */}
+      {/* Horizontal Your Groups Pill Strip */}
       <section>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
             Your Groups
           </h2>
           <button
             type="button"
             onClick={onOpenGroups}
-            className="inline-flex items-center gap-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] transition-colors cursor-pointer"
           >
-            See all
-            <ChevronRight className="w-4 h-4" />
+            See All
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={onOpenCreateGroup}
+            className="shrink-0 inline-flex items-center gap-1.5 pl-3 pr-4 py-2 rounded-full border border-dashed border-[#1C1917]/20 dark:border-white/20 bg-transparent hover:bg-[#EFECE6]/70 dark:hover:bg-white/[0.05] text-xs font-semibold text-[#57534E] dark:text-[#D6D3CD] transition-colors cursor-pointer min-h-[40px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Group</span>
+          </motion.button>
+
           {groups.map((group) => (
-            <button
+            <motion.button
               key={group.id}
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
+              transition={APPLE_SPRING}
               onClick={() => onOpenGroupDetail(group.id)}
-              className="w-[164px] shrink-0 text-left bg-white dark:bg-[#151E1B] hover:border-emerald-300 dark:hover:border-emerald-700 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] p-3.5 transition-all active:scale-[0.98] cursor-pointer"
+              className="shrink-0 inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full cupertino-card hover:border-[#1C1917]/20 dark:hover:border-white/20 transition-colors cursor-pointer min-h-[40px]"
             >
-              <div className="flex items-center justify-between mb-3">
-                <GroupCategoryBadge category={group.category} size="sm" />
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 font-money">
-                  {group.members.length} {group.members.length === 1 ? 'member' : 'members'}
-                </span>
-              </div>
-              <div className="font-display text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              <GroupCategoryBadge category={group.category} size="sm" />
+              <span className="font-display text-xs sm:text-[13px] font-semibold text-[#1C1917] dark:text-[#F5F5F4] max-w-[140px] truncate">
                 {group.name}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {group.category} · {group.currency}
-              </div>
-            </button>
+              </span>
+            </motion.button>
           ))}
-
-          {/* New Group Card */}
-          <button
-            type="button"
-            onClick={onOpenCreateGroup}
-            className="w-[144px] shrink-0 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 p-4 transition-colors cursor-pointer min-h-[118px]"
-          >
-            <span className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/70 flex items-center justify-center">
-              <Plus className="w-5 h-5" />
-            </span>
-            <span className="font-display text-xs font-bold">New Group</span>
-          </button>
         </div>
       </section>
 
-      {/* Recent Splits History List */}
+      {/* Recent Splits Editorial Card Stack */}
       <section>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
             Recent Splits
           </h2>
           {splits.length > 0 && (
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-money">
+            <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E] font-money">
               {splits.length} total
             </span>
           )}
@@ -209,37 +191,51 @@ export function HomeScreen({
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-24 rounded-3xl bg-white/70 dark:bg-[#151E1B]/70 border border-slate-200/60 dark:border-slate-800 animate-pulse"
+                className="h-[82px] rounded-[22px] bg-[#FFFFFF]/70 dark:bg-[#1D1B18]/70 border border-[#1C1917]/[0.06] dark:border-white/[0.06] animate-pulse"
               />
             ))}
           </div>
         ) : splits.length === 0 ? (
-          <div className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
-              <Receipt className="w-6 h-6" />
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: APPLE_EASE }}
+            className="cupertino-card rounded-[28px] p-9 text-center"
+          >
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] flex items-center justify-center mb-3.5">
+              <Receipt className="w-5 h-5" />
             </div>
-            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
               No receipt splits yet
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+            <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1 max-w-xs mx-auto leading-relaxed">
               Scan a restaurant receipt or start a quick manual split to keep every penny fair.
             </p>
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.97 }}
               onClick={() => onOpenQuickSplit({ autoScan: true })}
-              className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="mt-5 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold transition-colors cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               Scan your first receipt
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         ) : (
           <div className="space-y-3">
-            {splits.map((split) => {
+            {splits.map((split, index) => {
               const isSettled = split.status === 'settled';
               return (
-                <div
+                <motion.div
                   key={split.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.35,
+                    delay: Math.min(index * 0.04, 0.24),
+                    ease: APPLE_EASE,
+                  }}
+                  whileHover={{ y: -1.5 }}
                   onClick={() => onOpenQuickSplit({ splitId: split.id })}
                   role="button"
                   tabIndex={0}
@@ -249,42 +245,58 @@ export function HomeScreen({
                       onOpenQuickSplit({ splitId: split.id });
                     }
                   }}
-                  className="bg-white dark:bg-[#151E1B] hover:border-emerald-300 dark:hover:border-emerald-700 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-4 transition-all cursor-pointer"
+                  className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] px-4 py-3.5 sm:px-5 sm:py-4 transition-colors cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
-                        {split.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
-                        {formatRelativeTime(split.updatedAtMs)}
-                      </p>
-                    </div>
-
-                    <div className="font-money text-base font-bold text-slate-900 dark:text-white shrink-0">
-                      {formatCents(split.totalCents, split.currency)}
-                    </div>
-                  </div>
-
-                  <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
-                    <AvatarStack people={split.participants} maxVisible={5} size="xs" />
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleSplitStatus(split);
-                        }}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer min-h-[30px] ${
+                  <div className="flex items-center justify-between gap-3">
+                    {/* Left: Circular Icon + Title & Metadata */}
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <span
+                        className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
                           isSettled
-                            ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200/80'
-                            : 'bg-rose-100/90 dark:bg-rose-950/70 text-[#E85D4A] dark:text-rose-300 hover:bg-rose-200/80'
+                            ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
+                            : 'bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
                         }`}
                       >
-                        {isSettled ? 'Settled' : 'Open'}
-                      </button>
+                        <Receipt className="w-5 h-5" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                          {split.title}
+                        </h3>
+                        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                          {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
+                          {formatRelativeTime(split.updatedAtMs)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Center: Avatar Stack (desktop & wider phones) */}
+                    <div className="hidden xs:flex sm:flex items-center shrink-0">
+                      <AvatarStack people={split.participants} maxVisible={4} size="xs" />
+                    </div>
+
+                    {/* Right: Amount + Status Pill + Delete */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                          {formatCents(split.totalCents, split.currency)}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleSplitStatus(split);
+                          }}
+                          className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                            isSettled
+                              ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD] hover:bg-[#E7E3DC] dark:hover:bg-[#35312C]'
+                              : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30'
+                          }`}
+                        >
+                          {isSettled ? 'Settled' : 'Pending'}
+                        </button>
+                      </div>
 
                       <button
                         type="button"
@@ -293,13 +305,13 @@ export function HomeScreen({
                           e.stopPropagation();
                           onDeleteSplit(split);
                         }}
-                        className="w-8 h-8 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-[#E85D4A] hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
