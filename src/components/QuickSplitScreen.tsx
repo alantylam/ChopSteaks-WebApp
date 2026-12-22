@@ -156,6 +156,7 @@ export function QuickSplitScreen({
   // Scanner state
   const [scanning, setScanning] = useState(false);
   const [scanSuccess, setScanSuccess] = useState<string | null>(null);
+  const [scanWarning, setScanWarning] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -243,6 +244,7 @@ export function QuickSplitScreen({
   const handleReceiptFile = async (file: File | null | undefined) => {
     if (!file) return;
     setScanError(null);
+    setScanWarning(null);
     setScanSuccess(null);
     setScanning(true);
     try {
@@ -270,9 +272,16 @@ export function QuickSplitScreen({
         setTipPercent(-1);
         setManualTipInput(centsToInputString(result.tipCents));
       }
+      const discountNote =
+        (result.discountTotalCents ?? 0) > 0
+          ? ` (incl. ${formatCents(result.discountTotalCents ?? 0, result.currency)} in discounts)`
+          : '';
       setScanSuccess(
-        `Scanned ${scannedItems.length} item${scannedItems.length === 1 ? '' : 's'} from ${result.merchant}. Tap a person below, then tap items to claim.`,
+        `Scanned ${scannedItems.length} item${scannedItems.length === 1 ? '' : 's'} from ${result.merchant}${discountNote}. Tap a person below, then tap items to claim.`,
       );
+      if (result.warning) {
+        setScanWarning(result.warning);
+      }
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Failed to scan receipt.');
     } finally {
@@ -647,6 +656,23 @@ export function QuickSplitScreen({
               onClick={() => setScanSuccess(null)}
               aria-label="Dismiss success banner"
               className="text-emerald-600 hover:text-emerald-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {scanWarning && (
+          <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span>{scanWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setScanWarning(null)}
+              aria-label="Dismiss warning banner"
+              className="text-amber-600 hover:text-amber-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

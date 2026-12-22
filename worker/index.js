@@ -15,6 +15,7 @@
  */
 
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
 const DEFAULT_FIREBASE_PROJECT_ID = 'celestial-student-h5v9p';
 const PRODUCTION_ORIGIN = 'https://alantylam.github.io';
 const FIREBASE_JWKS_URL =
@@ -24,6 +25,7 @@ const MAX_BASE64_LENGTH = 14_000_000;
 const MAX_CONTENT_LENGTH_BYTES = 16_000_000;
 const MIN_BASE64_LENGTH = 32;
 const CLOCK_SKEW_SECONDS = 60;
+const MISMATCH_THRESHOLD_CENTS = 5;
 
 const ALLOWED_CURRENCIES = new Set(['$', '€', '£', '¥', 'C$', 'A$']);
 const ALLOWED_MIME_TYPES = new Set([
@@ -40,14 +42,17 @@ const EXCLUDED_ITEM_PATTERN =
 
 const RECEIPT_SYSTEM_INSTRUCTION = [
   'You are an accurate receipt OCR extraction engine for a bill-splitting app.',
-  'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, and integer unitPriceCents (price per single unit in cents, e.g., $12.50 -> 1250), plus integer taxCents and integer tipCents.',
+  'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, integer unitPriceCents (price per single unit BEFORE discount in cents, e.g., $12.50 -> 1250), and integer discountCents (total discount applied to that line in positive cents, 0 if none).',
+  'Also extract integer orderDiscountCents (receipt-wide discount not tied to a single item, positive cents, 0 if none), integer taxCents, integer tipCents, integer subtotalCents (printed subtotal after item discounts and before tax/tip, 0 if not shown), and integer totalCents (final printed total, 0 if not shown).',
+  'IMPORTANT FOR RETAIL & COSTCO RECEIPTS: A discount line printed directly below an item (often with a trailing minus like "4.00-", a leading minus "-4.00", parentheses "(4.00)", or labels like "TPD/...", "Instant Savings", "Mfr Coupon", "Promo", "Member Savings", or "Off") belongs to the item directly above it.',
+  'Do NOT drop those discount lines and do NOT emit them as separate items; instead record the positive cent amount in that item\'s discountCents field.',
   'STRICTLY EXCLUDE subtotal, tax, tip, gratuity, service fee, total, balance due, payment method, and change lines from the items array.',
-  'If a receipt line shows quantity 2 and a line total of $18.00, set quantity: 2 and unitPriceCents: 900.',
-  'If tax or tip is not shown on the receipt, return 0 for taxCents or tipCents.',
+  'If a receipt line shows quantity 2 and a line total of $18.00 before discount, set quantity: 2 and unitPriceCents: 900.',
+  'If tax, tip, subtotal, or total is not shown on the receipt, return 0 for that field.',
 ].join(' ');
 
 const RECEIPT_USER_PROMPT =
-  'Extract the merchant, currency symbol, itemized line items (excluding subtotal, tax, tip, and total), taxCents, and tipCents from this receipt.';
+  'Extract the merchant, currency symbol, itemized line items with pre-discount unitPriceCents and any line discountCents (including Costco-style discounts printed right under an item with a trailing minus like 4.00-), orderDiscountCents, taxCents, tipCents, subtotalCents, and totalCents from this receipt. Exclude subtotal, tax, tip, and total from items.';
 
 const RECEIPT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -63,7 +68,7 @@ const RECEIPT_RESPONSE_SCHEMA = {
     },
     items: {
       type: 'ARRAY',
-      description: 'Purchased line items only (no subtotal, tax, tip, or total).',
+      description: 'Purchased line items only (no subtotal, tax, tip, total, or separate discount rows).',
       items: {
         type: 'OBJECT',
         properties: {
@@ -77,11 +82,19 @@ const RECEIPT_RESPONSE_SCHEMA = {
           },
           unitPriceCents: {
             type: 'INTEGER',
-            description: 'Unit price in integer cents (e.g., 1450 for $14.50).',
+            description: 'Pre-discount price per single unit in integer cents (e.g., 1450 for $14.50).',
+          },
+          discountCents: {
+            type: 'INTEGER',
+            description: 'Total discount applied to this item line in positive integer cents (0 if none).',
           },
         },
-        required: ['name', 'quantity', 'unitPriceCents'],
+        required: ['name', 'quantity', 'unitPriceCents', 'discountCents'],
       },
+    },
+    orderDiscountCents: {
+      type: 'INTEGER',
+      description: 'Receipt-wide discount not tied to a single item in positive integer cents (0 if none).',
     },
     taxCents: {
       type: 'INTEGER',
@@ -91,8 +104,25 @@ const RECEIPT_RESPONSE_SCHEMA = {
       type: 'INTEGER',
       description: 'Printed tip or gratuity in integer cents (0 if none).',
     },
+    subtotalCents: {
+      type: 'INTEGER',
+      description: 'Printed subtotal after item discounts and before tax/tip in integer cents (0 if not shown).',
+    },
+    totalCents: {
+      type: 'INTEGER',
+      description: 'Printed grand total in integer cents (0 if not shown).',
+    },
   },
-  required: ['merchant', 'currency', 'items', 'taxCents', 'tipCents'],
+  required: [
+    'merchant',
+    'currency',
+    'items',
+    'orderDiscountCents',
+    'taxCents',
+    'tipCents',
+    'subtotalCents',
+    'totalCents',
+  ],
 };
 
 const JWKS_MIN_REFETCH_INTERVAL_MS = 30_000;
@@ -172,6 +202,47 @@ export function toSafeCents(val) {
   return Math.max(0, Math.min(100_000_000, Math.round(val)));
 }
 
+function formatCentsSimple(cents, currency) {
+  const abs = Math.abs(Math.round(cents));
+  const sign = cents < 0 ? '-' : '';
+  if (currency === '¥') {
+    return `${sign}${currency}${Math.round(abs / 100)}`;
+  }
+  const dollars = Math.floor(abs / 100);
+  const rem = String(abs % 100).padStart(2, '0');
+  return `${sign}${currency}${dollars}.${rem}`;
+}
+
+function applyNetDiscount(item, discountCents) {
+  const grossLineCents = item.unitPriceCents * item.quantity;
+  const safeDiscount = Math.max(0, Math.min(grossLineCents, Math.round(discountCents)));
+  const netLineCents = grossLineCents - safeDiscount;
+  if (netLineCents <= 0) {
+    return { item: null, appliedDiscountCents: safeDiscount };
+  }
+  if (item.quantity === 1 || netLineCents % item.quantity === 0) {
+    return {
+      item: {
+        name: item.name,
+        quantity: item.quantity,
+        unitPriceCents: netLineCents / item.quantity,
+      },
+      appliedDiscountCents: safeDiscount,
+    };
+  }
+  // Preserve exact penny total when discount does not divide evenly across quantity
+  const suffix = ` (×${item.quantity})`;
+  const baseName = item.name.slice(0, Math.max(1, 100 - suffix.length));
+  return {
+    item: {
+      name: `${baseName}${suffix}`,
+      quantity: 1,
+      unitPriceCents: netLineCents,
+    },
+    appliedDiscountCents: safeDiscount,
+  };
+}
+
 export function sanitizeScannedReceipt(raw) {
   const obj = raw && typeof raw === 'object' ? raw : {};
   const merchantRaw = typeof obj.merchant === 'string' ? obj.merchant.trim() : '';
@@ -180,6 +251,7 @@ export function sanitizeScannedReceipt(raw) {
 
   const rawItems = Array.isArray(obj.items) ? obj.items : [];
   const items = [];
+  let appliedItemDiscountCents = 0;
 
   for (const entry of rawItems.slice(0, 100)) {
     if (!entry || typeof entry !== 'object') continue;
@@ -192,15 +264,48 @@ export function sanitizeScannedReceipt(raw) {
         : 1;
     const quantity = Math.max(1, Math.min(99, rawQty));
 
-    let unitPriceCents = 0;
+    let rawUnitPriceCents = 0;
     if (typeof entry.unitPriceCents === 'number' && Number.isFinite(entry.unitPriceCents)) {
-      unitPriceCents = toSafeCents(entry.unitPriceCents);
+      rawUnitPriceCents = Math.round(entry.unitPriceCents);
     } else if (typeof entry.unitPrice === 'number' && Number.isFinite(entry.unitPrice)) {
-      unitPriceCents = toSafeCents(entry.unitPrice * 100);
+      rawUnitPriceCents = Math.round(entry.unitPrice * 100);
     }
 
+    // Fallback: if the model emits a standalone negative discount row (e.g., "TPD/12345" -400),
+    // apply it to the item immediately above it instead of dropping it silently.
+    if (rawUnitPriceCents < 0) {
+      if (items.length > 0) {
+        const discountFromRow = Math.abs(rawUnitPriceCents) * quantity;
+        const prev = items[items.length - 1];
+        const result = applyNetDiscount(prev, discountFromRow);
+        appliedItemDiscountCents += result.appliedDiscountCents;
+        if (result.item) {
+          items[items.length - 1] = result.item;
+        } else {
+          items.pop();
+        }
+      }
+      continue;
+    }
+
+    const unitPriceCents = toSafeCents(rawUnitPriceCents);
     if (unitPriceCents <= 0) continue;
-    items.push({ name, quantity, unitPriceCents });
+
+    let rawDiscountCents = 0;
+    if (typeof entry.discountCents === 'number' && Number.isFinite(entry.discountCents)) {
+      rawDiscountCents = Math.abs(entry.discountCents);
+    } else if (typeof entry.discount === 'number' && Number.isFinite(entry.discount)) {
+      rawDiscountCents = Math.abs(entry.discount * 100);
+    }
+
+    const result = applyNetDiscount(
+      { name, quantity, unitPriceCents },
+      toSafeCents(rawDiscountCents),
+    );
+    appliedItemDiscountCents += result.appliedDiscountCents;
+    if (result.item) {
+      items.push(result.item);
+    }
   }
 
   let taxCents = 0;
@@ -217,7 +322,64 @@ export function sanitizeScannedReceipt(raw) {
     tipCents = toSafeCents(obj.tip * 100);
   }
 
-  return { merchant, currency, items, taxCents, tipCents };
+  const orderDiscountCents =
+    typeof obj.orderDiscountCents === 'number' && Number.isFinite(obj.orderDiscountCents)
+      ? toSafeCents(Math.abs(obj.orderDiscountCents))
+      : 0;
+  const subtotalCents =
+    typeof obj.subtotalCents === 'number' && Number.isFinite(obj.subtotalCents)
+      ? toSafeCents(obj.subtotalCents)
+      : 0;
+  const totalCents =
+    typeof obj.totalCents === 'number' && Number.isFinite(obj.totalCents)
+      ? toSafeCents(obj.totalCents)
+      : 0;
+
+  const computedItemsSubtotalCents = items.reduce(
+    (sum, it) => sum + it.unitPriceCents * it.quantity,
+    0,
+  );
+  const netSubtotalCents = Math.max(0, computedItemsSubtotalCents - orderDiscountCents);
+
+  let subtotalMismatchCents = 0;
+  if (subtotalCents > 0) {
+    subtotalMismatchCents = netSubtotalCents - subtotalCents;
+  } else if (totalCents > 0) {
+    subtotalMismatchCents = netSubtotalCents + taxCents + tipCents - totalCents;
+  }
+
+  const warningParts = [];
+  if (orderDiscountCents > 0) {
+    warningParts.push(
+      `Receipt includes a ${formatCentsSimple(orderDiscountCents, currency)} order-level discount — apply it to items if needed.`,
+    );
+  }
+  if (Math.abs(subtotalMismatchCents) >= MISMATCH_THRESHOLD_CENTS) {
+    const label = subtotalCents > 0 ? 'subtotal' : 'total';
+    warningParts.push(
+      `Scanned items differ from the printed ${label} by ${formatCentsSimple(
+        Math.abs(subtotalMismatchCents),
+        currency,
+      )} — double-check prices and discounts.`,
+    );
+  }
+
+  const discountTotalCents = appliedItemDiscountCents + orderDiscountCents;
+  const warning = warningParts.length > 0 ? warningParts.join(' ') : null;
+
+  return {
+    merchant,
+    currency,
+    items,
+    taxCents,
+    tipCents,
+    discountTotalCents,
+    orderDiscountCents,
+    subtotalCents,
+    totalCents,
+    subtotalMismatchCents,
+    warning,
+  };
 }
 
 function base64UrlToUint8Array(input) {
@@ -516,16 +678,11 @@ export async function handleScanReceipt(request, env, origin, fetchImpl = fetch)
     );
   }
 
-  const model =
-    typeof env?.GEMINI_MODEL === 'string' && env.GEMINI_MODEL.trim()
-      ? env.GEMINI_MODEL.trim()
-      : DEFAULT_GEMINI_MODEL;
-
+async function callGeminiReceiptModel({ model, apiKey, normalizedMime, imageData, fetchImpl }) {
   const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
   )}:generateContent`;
 
-  // 5. Call Gemini REST generateContent with structured JSON responseSchema
   let geminiRes;
   try {
     geminiRes = await fetchImpl(geminiUrl, {
@@ -545,7 +702,7 @@ export async function handleScanReceipt(request, env, origin, fetchImpl = fetch)
               {
                 inlineData: {
                   mimeType: normalizedMime,
-                  data: imageBase64.trim(),
+                  data: imageData,
                 },
               },
               {
@@ -562,18 +719,17 @@ export async function handleScanReceipt(request, env, origin, fetchImpl = fetch)
       }),
     });
   } catch (err) {
-    console.error('Gemini network error:', err);
-    return jsonResponse(
-      { error: 'Unable to reach the receipt scanner AI service. Please try again.' },
-      502,
-      origin,
-      env,
-    );
+    console.error(`Gemini network error (${model}):`, err);
+    return {
+      ok: false,
+      status: 502,
+      error: 'Unable to reach the receipt scanner AI service. Please try again.',
+    };
   }
 
   if (!geminiRes.ok) {
     const errBody = await geminiRes.text().catch(() => '');
-    console.error(`Gemini API error (${geminiRes.status}):`, errBody.slice(0, 500));
+    console.error(`Gemini API error (${model}, ${geminiRes.status}):`, errBody.slice(0, 500));
 
     if (
       geminiRes.status === 401 ||
@@ -581,95 +737,131 @@ export async function handleScanReceipt(request, env, origin, fetchImpl = fetch)
       errBody.includes('PERMISSION_DENIED') ||
       errBody.includes('API_KEY_INVALID')
     ) {
-      return jsonResponse(
-        { error: 'Gemini API key was rejected. Please verify GEMINI_API_KEY in Worker settings.' },
-        502,
-        origin,
-        env,
-      );
+      return {
+        ok: false,
+        status: 502,
+        error: 'Gemini API key was rejected. Please verify GEMINI_API_KEY in Worker settings.',
+      };
     }
 
     if (geminiRes.status === 429 || errBody.includes('RESOURCE_EXHAUSTED')) {
-      return jsonResponse(
-        { error: 'Receipt scanner rate limit reached. Please wait a moment and try again.' },
-        429,
-        origin,
-        env,
-      );
+      return {
+        ok: false,
+        status: 429,
+        error: 'Receipt scanner rate limit reached. Please wait a moment and try again.',
+      };
     }
 
     if (geminiRes.status === 400) {
-      return jsonResponse(
-        { error: 'Could not process this receipt image. Please try another photo.' },
-        400,
-        origin,
-        env,
-      );
+      return {
+        ok: false,
+        status: 400,
+        error: 'Could not process this receipt image. Please try another photo.',
+      };
     }
 
-    return jsonResponse(
-      { error: 'Unable to scan this receipt right now. Please try again or enter items manually.' },
-      502,
-      origin,
-      env,
-    );
+    return {
+      ok: false,
+      status: 502,
+      error: 'Unable to scan this receipt right now. Please try again or enter items manually.',
+    };
   }
 
   let geminiJson;
   try {
     geminiJson = await geminiRes.json();
   } catch {
-    return jsonResponse(
-      { error: 'Received an unexpected response from the receipt scanner AI. Please try again.' },
-      502,
-      origin,
-      env,
-    );
+    return {
+      ok: false,
+      status: 502,
+      error: 'Received an unexpected response from the receipt scanner AI. Please try again.',
+    };
   }
 
   const rawText = extractGeminiJsonText(geminiJson);
   if (!rawText) {
-    return jsonResponse(
-      {
-        error:
-          'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
-      },
-      422,
-      origin,
-      env,
-    );
+    return {
+      ok: false,
+      status: 422,
+      error:
+        'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
+    };
   }
 
   let parsed;
   try {
     parsed = JSON.parse(rawText);
   } catch (err) {
-    console.error('Failed to parse Gemini JSON output:', err, rawText.slice(0, 300));
-    return jsonResponse(
-      {
-        error:
-          'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
-      },
-      422,
-      origin,
-      env,
-    );
+    console.error(`Failed to parse Gemini JSON output (${model}):`, err, rawText.slice(0, 300));
+    return {
+      ok: false,
+      status: 422,
+      error:
+        'Could not read any details from this photo. Try a clearer, well-lit image of the receipt.',
+    };
   }
 
   const sanitized = sanitizeScannedReceipt(parsed);
   if (sanitized.items.length === 0) {
-    return jsonResponse(
-      {
-        error:
-          'No line items were detected on that image. Try cropping closer to the receipt or adding items manually.',
-      },
-      422,
-      origin,
-      env,
-    );
+    return {
+      ok: false,
+      status: 422,
+      error:
+        'No line items were detected on that image. Try cropping closer to the receipt or adding items manually.',
+    };
   }
 
-  return jsonResponse(sanitized, 200, origin, env);
+  return { ok: true, data: sanitized };
+}
+
+  const model =
+    typeof env?.GEMINI_MODEL === 'string' && env.GEMINI_MODEL.trim()
+      ? env.GEMINI_MODEL.trim()
+      : DEFAULT_GEMINI_MODEL;
+
+  const configuredFallback =
+    typeof env?.GEMINI_FALLBACK_MODEL === 'string' ? env.GEMINI_FALLBACK_MODEL.trim() : '';
+  const fallbackModel =
+    configuredFallback || (/lite/i.test(model) ? DEFAULT_GEMINI_FALLBACK_MODEL : '');
+
+  // 5. Call Gemini REST generateContent with structured JSON responseSchema
+  const primaryResult = await callGeminiReceiptModel({
+    model,
+    apiKey,
+    normalizedMime,
+    imageData: imageBase64.trim(),
+    fetchImpl,
+  });
+
+  if (!primaryResult.ok) {
+    return jsonResponse({ error: primaryResult.error }, primaryResult.status, origin, env);
+  }
+
+  let finalResult = primaryResult.data;
+
+  // If the primary (e.g., lite) model returned a subtotal/total mismatch, retry once with the
+  // stronger fallback model and keep whichever result reconciles better.
+  if (
+    fallbackModel &&
+    fallbackModel !== model &&
+    Math.abs(finalResult.subtotalMismatchCents) >= MISMATCH_THRESHOLD_CENTS
+  ) {
+    const retryResult = await callGeminiReceiptModel({
+      model: fallbackModel,
+      apiKey,
+      normalizedMime,
+      imageData: imageBase64.trim(),
+      fetchImpl,
+    });
+    if (
+      retryResult.ok &&
+      Math.abs(retryResult.data.subtotalMismatchCents) < Math.abs(finalResult.subtotalMismatchCents)
+    ) {
+      finalResult = retryResult.data;
+    }
+  }
+
+  return jsonResponse(finalResult, 200, origin, env);
 }
 
 export default {

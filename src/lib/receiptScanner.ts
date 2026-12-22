@@ -11,6 +11,12 @@ export interface ScannedReceiptResult {
   }[];
   taxCents: number;
   tipCents: number;
+  discountTotalCents?: number;
+  orderDiscountCents?: number;
+  subtotalCents?: number;
+  totalCents?: number;
+  subtotalMismatchCents?: number;
+  warning?: string | null;
 }
 
 function getApiBaseUrl(): string {
@@ -19,12 +25,14 @@ function getApiBaseUrl(): string {
 }
 
 async function compressImageToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
-  // For standard browser-decodable images, resize to max 1600px JPEG to keep upload fast and crisp for OCR
+  // Preserve width on tall receipts (e.g., Costco) so small text and trailing minus signs stay legible
   if (file.type.startsWith('image/') && !file.type.includes('heic') && !file.type.includes('heif')) {
     try {
       const bitmap = await createImageBitmap(file);
-      const maxDim = 1600;
-      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const isTall = bitmap.height > bitmap.width * 1.6;
+      const scale = isTall
+        ? Math.min(1, 1200 / bitmap.width, 3600 / bitmap.height)
+        : Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
       const width = Math.max(1, Math.round(bitmap.width * scale));
       const height = Math.max(1, Math.round(bitmap.height * scale));
 
@@ -35,7 +43,7 @@ async function compressImageToBase64(file: File): Promise<{ base64: string; mime
       if (ctx) {
         ctx.drawImage(bitmap, 0, 0, width, height);
         bitmap.close();
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
         const commaIdx = dataUrl.indexOf(',');
         if (commaIdx !== -1) {
           return { base64: dataUrl.slice(commaIdx + 1), mimeType: 'image/jpeg' };
@@ -123,5 +131,12 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
     items: Array.isArray(data.items) ? data.items : [],
     taxCents: typeof data.taxCents === 'number' ? data.taxCents : 0,
     tipCents: typeof data.tipCents === 'number' ? data.tipCents : 0,
+    discountTotalCents: typeof data.discountTotalCents === 'number' ? data.discountTotalCents : 0,
+    orderDiscountCents: typeof data.orderDiscountCents === 'number' ? data.orderDiscountCents : 0,
+    subtotalCents: typeof data.subtotalCents === 'number' ? data.subtotalCents : 0,
+    totalCents: typeof data.totalCents === 'number' ? data.totalCents : 0,
+    subtotalMismatchCents:
+      typeof data.subtotalMismatchCents === 'number' ? data.subtotalMismatchCents : 0,
+    warning: typeof data.warning === 'string' ? data.warning : null,
   };
 }

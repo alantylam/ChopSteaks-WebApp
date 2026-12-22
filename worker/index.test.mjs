@@ -140,6 +140,12 @@ test('normalizeCurrency and sanitizeScannedReceipt clean currency, cents, and ex
     ],
     taxCents: 425,
     tipCents: 1200,
+    discountTotalCents: 0,
+    orderDiscountCents: 0,
+    subtotalCents: 0,
+    totalCents: 0,
+    subtotalMismatchCents: 0,
+    warning: null,
   });
 });
 
@@ -320,6 +326,12 @@ test('POST /api/scan-receipt validates auth, MIME types, payload size, and parse
     items: [{ name: 'Wagyu Burger', quantity: 2, unitPriceCents: 2400 }],
     taxCents: 624,
     tipCents: 720,
+    discountTotalCents: 0,
+    orderDiscountCents: 0,
+    subtotalCents: 0,
+    totalCents: 0,
+    subtotalMismatchCents: 0,
+    warning: null,
   });
 
   assert.equal(
@@ -383,4 +395,147 @@ test('POST /api/scan-receipt maps Gemini 403/429 and empty items cleanly', async
     );
   });
   assert.equal(resEmpty.status, 422);
+});
+
+test('sanitizeScannedReceipt handles Costco item discounts, non-divisible qty, and negative row fallback', () => {
+  const sanitized = sanitizeScannedReceipt({
+    merchant: 'Costco Wholesale',
+    currency: 'C$',
+    items: [
+      // Evenly divisible discount: 2 * $15.00 - $4.00 = $26.00 -> 2 * $13.00
+      { name: 'Kirkland Coffee', quantity: 2, unitPriceCents: 1500, discountCents: 400 },
+      // Non-divisible discount: 2 * $10.00 - $1.01 = $18.99 -> collapsed to qty 1, 1899
+      { name: 'Greek Yogurt', quantity: 2, unitPriceCents: 1000, discountCents: 101 },
+      // Standalone negative row immediately beneath an item (fallback safety net)
+      { name: 'Paper Towels', quantity: 1, unitPriceCents: 2299, discountCents: 0 },
+      { name: 'TPD/123456', quantity: 1, unitPriceCents: -400 },
+    ],
+    orderDiscountCents: 0,
+    taxCents: 0,
+    tipCents: 0,
+    subtotalCents: 6398,
+    totalCents: 6398,
+  });
+
+  assert.deepEqual(sanitized, {
+    merchant: 'Costco Wholesale',
+    currency: 'C$',
+    items: [
+      { name: 'Kirkland Coffee', quantity: 2, unitPriceCents: 1300 },
+      { name: 'Greek Yogurt (×2)', quantity: 1, unitPriceCents: 1899 },
+      { name: 'Paper Towels', quantity: 1, unitPriceCents: 1899 },
+    ],
+    taxCents: 0,
+    tipCents: 0,
+    discountTotalCents: 901,
+    orderDiscountCents: 0,
+    subtotalCents: 6398,
+    totalCents: 6398,
+    subtotalMismatchCents: 0,
+    warning: null,
+  });
+});
+
+test('sanitizeScannedReceipt reports warnings for order-level discounts and subtotal mismatches', () => {
+  const sanitized = sanitizeScannedReceipt({
+    merchant: 'Costco Wholesale',
+    currency: '$',
+    items: [{ name: 'Protein Bars', quantity: 1, unitPriceCents: 1999, discountCents: 0 }],
+    orderDiscountCents: 500,
+    taxCents: 0,
+    tipCents: 0,
+    subtotalCents: 1099,
+    totalCents: 1099,
+  });
+
+  assert.equal(sanitized.subtotalMismatchCents, 400);
+  assert.equal(sanitized.discountTotalCents, 500);
+  assert.match(sanitized.warning || '', /\$5\.00 order-level discount/i);
+  assert.match(sanitized.warning || '', /\$4\.00/);
+});
+
+test('handleScanReceipt retries once with gemini-2.5-flash when a lite model has a subtotal mismatch', async () => {
+  const calls = [];
+  const mockFetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes('gemini-3.5-flash-lite')) {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      merchant: 'Costco',
+                      currency: '$',
+                      items: [{ name: 'Jacket', quantity: 1, unitPriceCents: 3999, discountCents: 0 }],
+                      orderDiscountCents: 0,
+                      taxCents: 0,
+                      tipCents: 0,
+                      subtotalCents: 2999,
+                      totalCents: 2999,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    merchant: 'Costco',
+                    currency: '$',
+                    items: [{ name: 'Jacket', quantity: 1, unitPriceCents: 3999, discountCents: 1000 }],
+                    orderDiscountCents: 0,
+                    taxCents: 0,
+                    tipCents: 0,
+                    subtotalCents: 2999,
+                    totalCents: 2999,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  const req = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+  });
+
+  const res = await handleScanReceipt(
+    req,
+    {
+      GEMINI_API_KEY: 'test-key',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
+      REQUIRE_FIREBASE_AUTH: 'false',
+    },
+    null,
+    mockFetch,
+  );
+
+  assert.equal(res.status, 200);
+  const payload = await res.json();
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /gemini-3\.5-flash-lite/);
+  assert.match(calls[1], /gemini-2\.5-flash/);
+  assert.deepEqual(payload.items, [{ name: 'Jacket', quantity: 1, unitPriceCents: 2999 }]);
+  assert.equal(payload.discountTotalCents, 1000);
+  assert.equal(payload.subtotalMismatchCents, 0);
+  assert.equal(payload.warning, null);
 });

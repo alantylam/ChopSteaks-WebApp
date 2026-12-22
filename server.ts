@@ -33,7 +33,15 @@ interface ScannedReceiptPayload {
   items: ScannedReceiptItem[];
   taxCents: number;
   tipCents: number;
+  discountTotalCents: number;
+  orderDiscountCents: number;
+  subtotalCents: number;
+  totalCents: number;
+  subtotalMismatchCents: number;
+  warning: string | null;
 }
+
+const MISMATCH_THRESHOLD_CENTS = 5;
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -64,6 +72,49 @@ function toSafeCents(val: unknown): number {
   return Math.max(0, Math.min(100_000_000, Math.round(val)));
 }
 
+function formatCentsSimple(cents: number, currency: string): string {
+  const abs = Math.abs(Math.round(cents));
+  const sign = cents < 0 ? '-' : '';
+  if (currency === '¥') {
+    return `${sign}${currency}${Math.round(abs / 100)}`;
+  }
+  const dollars = Math.floor(abs / 100);
+  const rem = String(abs % 100).padStart(2, '0');
+  return `${sign}${currency}${dollars}.${rem}`;
+}
+
+function applyNetDiscount(
+  item: ScannedReceiptItem,
+  discountCents: number,
+): { item: ScannedReceiptItem | null; appliedDiscountCents: number } {
+  const grossLineCents = item.unitPriceCents * item.quantity;
+  const safeDiscount = Math.max(0, Math.min(grossLineCents, Math.round(discountCents)));
+  const netLineCents = grossLineCents - safeDiscount;
+  if (netLineCents <= 0) {
+    return { item: null, appliedDiscountCents: safeDiscount };
+  }
+  if (item.quantity === 1 || netLineCents % item.quantity === 0) {
+    return {
+      item: {
+        name: item.name,
+        quantity: item.quantity,
+        unitPriceCents: netLineCents / item.quantity,
+      },
+      appliedDiscountCents: safeDiscount,
+    };
+  }
+  const suffix = ` (×${item.quantity})`;
+  const baseName = item.name.slice(0, Math.max(1, 100 - suffix.length));
+  return {
+    item: {
+      name: `${baseName}${suffix}`,
+      quantity: 1,
+      unitPriceCents: netLineCents,
+    },
+    appliedDiscountCents: safeDiscount,
+  };
+}
+
 function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const merchantRaw = typeof obj.merchant === 'string' ? obj.merchant.trim() : '';
@@ -71,9 +122,11 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
   const currency = normalizeCurrency(obj.currency);
 
   const rawItems = Array.isArray(obj.items) ? obj.items : [];
-  const excludedPattern = /^(sub\s*-?\s*total|tax|sales\s*tax|vat|gst|hst|tip|gratuity|service\s*charge|total|balance\s*due|amount\s*due|change|cash|visa|mastercard|amex|card)$/i;
+  const excludedPattern = /^(sub\s*-?\s*total|tax|sales\s*tax|vat|gst|hst|pst|tip|gratuity|service\s*(charge|fee)|total|grand\s*total|balance\s*due|amount\s*due|change|cash|visa|mastercard|amex|card)$/i;
 
   const items: ScannedReceiptItem[] = [];
+  let appliedItemDiscountCents = 0;
+
   for (const entry of rawItems.slice(0, 100)) {
     if (!entry || typeof entry !== 'object') continue;
     const rec = entry as Record<string, unknown>;
@@ -83,15 +136,45 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
     const rawQty = typeof rec.quantity === 'number' && Number.isFinite(rec.quantity) ? Math.round(rec.quantity) : 1;
     const quantity = Math.max(1, Math.min(99, rawQty));
 
-    let unitPriceCents = 0;
+    let rawUnitPriceCents = 0;
     if (typeof rec.unitPriceCents === 'number' && Number.isFinite(rec.unitPriceCents)) {
-      unitPriceCents = toSafeCents(rec.unitPriceCents);
+      rawUnitPriceCents = Math.round(rec.unitPriceCents);
     } else if (typeof rec.unitPrice === 'number' && Number.isFinite(rec.unitPrice)) {
-      unitPriceCents = toSafeCents(rec.unitPrice * 100);
+      rawUnitPriceCents = Math.round(rec.unitPrice * 100);
     }
 
+    if (rawUnitPriceCents < 0) {
+      if (items.length > 0) {
+        const prev = items[items.length - 1];
+        const result = applyNetDiscount(prev, Math.abs(rawUnitPriceCents) * quantity);
+        appliedItemDiscountCents += result.appliedDiscountCents;
+        if (result.item) {
+          items[items.length - 1] = result.item;
+        } else {
+          items.pop();
+        }
+      }
+      continue;
+    }
+
+    const unitPriceCents = toSafeCents(rawUnitPriceCents);
     if (unitPriceCents <= 0) continue;
-    items.push({ name, quantity, unitPriceCents });
+
+    let rawDiscountCents = 0;
+    if (typeof rec.discountCents === 'number' && Number.isFinite(rec.discountCents)) {
+      rawDiscountCents = Math.abs(rec.discountCents);
+    } else if (typeof rec.discount === 'number' && Number.isFinite(rec.discount)) {
+      rawDiscountCents = Math.abs(rec.discount * 100);
+    }
+
+    const result = applyNetDiscount(
+      { name, quantity, unitPriceCents },
+      toSafeCents(rawDiscountCents),
+    );
+    appliedItemDiscountCents += result.appliedDiscountCents;
+    if (result.item) {
+      items.push(result.item);
+    }
   }
 
   let taxCents = 0;
@@ -108,7 +191,61 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
     tipCents = toSafeCents(obj.tip * 100);
   }
 
-  return { merchant, currency, items, taxCents, tipCents };
+  const orderDiscountCents =
+    typeof obj.orderDiscountCents === 'number' && Number.isFinite(obj.orderDiscountCents)
+      ? toSafeCents(Math.abs(obj.orderDiscountCents))
+      : 0;
+  const subtotalCents =
+    typeof obj.subtotalCents === 'number' && Number.isFinite(obj.subtotalCents)
+      ? toSafeCents(obj.subtotalCents)
+      : 0;
+  const totalCents =
+    typeof obj.totalCents === 'number' && Number.isFinite(obj.totalCents)
+      ? toSafeCents(obj.totalCents)
+      : 0;
+
+  const computedItemsSubtotalCents = items.reduce(
+    (sum, it) => sum + it.unitPriceCents * it.quantity,
+    0,
+  );
+  const netSubtotalCents = Math.max(0, computedItemsSubtotalCents - orderDiscountCents);
+
+  let subtotalMismatchCents = 0;
+  if (subtotalCents > 0) {
+    subtotalMismatchCents = netSubtotalCents - subtotalCents;
+  } else if (totalCents > 0) {
+    subtotalMismatchCents = netSubtotalCents + taxCents + tipCents - totalCents;
+  }
+
+  const warningParts: string[] = [];
+  if (orderDiscountCents > 0) {
+    warningParts.push(
+      `Receipt includes a ${formatCentsSimple(orderDiscountCents, currency)} order-level discount — apply it to items if needed.`,
+    );
+  }
+  if (Math.abs(subtotalMismatchCents) >= MISMATCH_THRESHOLD_CENTS) {
+    const label = subtotalCents > 0 ? 'subtotal' : 'total';
+    warningParts.push(
+      `Scanned items differ from the printed ${label} by ${formatCentsSimple(
+        Math.abs(subtotalMismatchCents),
+        currency,
+      )} — double-check prices and discounts.`,
+    );
+  }
+
+  return {
+    merchant,
+    currency,
+    items,
+    taxCents,
+    tipCents,
+    discountTotalCents: appliedItemDiscountCents + orderDiscountCents,
+    orderDiscountCents,
+    subtotalCents,
+    totalCents,
+    subtotalMismatchCents,
+    warning: warningParts.length > 0 ? warningParts.join(' ') : null,
+  };
 }
 
 async function startServer() {
@@ -166,10 +303,13 @@ async function startServer() {
 
       const systemInstruction = [
         'You are an accurate receipt OCR extraction engine for a bill-splitting app.',
-        'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, and integer unitPriceCents (price per single unit in cents, e.g., $12.50 -> 1250), plus integer taxCents and integer tipCents.',
+        'Extract the merchant name, currency symbol (one of "$", "€", "£", "¥", "C$", "A$"), every purchased line item with name, integer quantity, integer unitPriceCents (price per single unit BEFORE discount in cents, e.g., $12.50 -> 1250), and integer discountCents (total discount applied to that line in positive cents, 0 if none).',
+        'Also extract integer orderDiscountCents (receipt-wide discount not tied to a single item, positive cents, 0 if none), integer taxCents, integer tipCents, integer subtotalCents (printed subtotal after item discounts and before tax/tip, 0 if not shown), and integer totalCents (final printed total, 0 if not shown).',
+        'IMPORTANT FOR RETAIL & COSTCO RECEIPTS: A discount line printed directly below an item (often with a trailing minus like "4.00-", a leading minus "-4.00", parentheses "(4.00)", or labels like "TPD/...", "Instant Savings", "Mfr Coupon", "Promo", "Member Savings", or "Off") belongs to the item directly above it.',
+        'Do NOT drop those discount lines and do NOT emit them as separate items; instead record the positive cent amount in that item\'s discountCents field.',
         'STRICTLY EXCLUDE subtotal, tax, tip, gratuity, service fee, total, balance due, payment method, and change lines from the items array.',
-        'If a receipt line shows quantity 2 and a line total of $18.00, set quantity: 2 and unitPriceCents: 900.',
-        'If tax or tip is not shown on the receipt, return 0 for taxCents or tipCents.',
+        'If a receipt line shows quantity 2 and a line total of $18.00 before discount, set quantity: 2 and unitPriceCents: 900.',
+        'If tax, tip, subtotal, or total is not shown on the receipt, return 0 for that field.',
       ].join(' ');
 
       const interaction = await ai.interactions.create({
@@ -183,7 +323,7 @@ async function startServer() {
           },
           {
             type: 'text',
-            text: 'Extract the merchant, currency symbol, itemized line items (excluding subtotal, tax, tip, and total), taxCents, and tipCents from this receipt.',
+            text: 'Extract the merchant, currency symbol, itemized line items with pre-discount unitPriceCents and any line discountCents (including Costco-style discounts printed right under an item with a trailing minus like 4.00-), orderDiscountCents, taxCents, tipCents, subtotalCents, and totalCents from this receipt. Exclude subtotal, tax, tip, and total from items.',
           },
         ],
         store: false,
@@ -206,7 +346,7 @@ async function startServer() {
               },
               items: {
                 type: 'array',
-                description: 'Purchased line items only (no subtotal, tax, tip, or total).',
+                description: 'Purchased line items only (no subtotal, tax, tip, total, or separate discount rows).',
                 items: {
                   type: 'object',
                   properties: {
@@ -214,11 +354,19 @@ async function startServer() {
                     quantity: { type: 'integer', description: 'Quantity purchased (default 1).' },
                     unitPriceCents: {
                       type: 'integer',
-                      description: 'Unit price in integer cents (e.g., 1450 for $14.50).',
+                      description: 'Pre-discount price per single unit in integer cents (e.g., 1450 for $14.50).',
+                    },
+                    discountCents: {
+                      type: 'integer',
+                      description: 'Total discount applied to this item line in positive integer cents (0 if none).',
                     },
                   },
-                  required: ['name', 'quantity', 'unitPriceCents'],
+                  required: ['name', 'quantity', 'unitPriceCents', 'discountCents'],
                 },
+              },
+              orderDiscountCents: {
+                type: 'integer',
+                description: 'Receipt-wide discount not tied to a single item in positive integer cents (0 if none).',
               },
               taxCents: {
                 type: 'integer',
@@ -228,8 +376,25 @@ async function startServer() {
                 type: 'integer',
                 description: 'Printed tip or gratuity in integer cents (0 if none).',
               },
+              subtotalCents: {
+                type: 'integer',
+                description: 'Printed subtotal after item discounts and before tax/tip in integer cents (0 if not shown).',
+              },
+              totalCents: {
+                type: 'integer',
+                description: 'Printed grand total in integer cents (0 if not shown).',
+              },
             },
-            required: ['merchant', 'currency', 'items', 'taxCents', 'tipCents'],
+            required: [
+              'merchant',
+              'currency',
+              'items',
+              'orderDiscountCents',
+              'taxCents',
+              'tipCents',
+              'subtotalCents',
+              'totalCents',
+            ],
           },
         },
       });
