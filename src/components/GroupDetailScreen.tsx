@@ -13,12 +13,14 @@ import {
   Receipt,
   Share2,
   Trash2,
+  UserMinus,
   UserPlus,
   X,
 } from 'lucide-react';
 import type {
   ExpenseGroup,
   GroupExpense,
+  GroupMember,
   SettlementTransfer,
   UserProfile,
 } from '../types/chopsteaks';
@@ -38,6 +40,7 @@ import {
   deleteGroup,
   deleteGroupExpense,
   leaveGroup,
+  removeMemberFromGroup,
   subscribeGroupExpenses,
 } from '../lib/firestoreService';
 import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
@@ -128,10 +131,15 @@ export function GroupDetailScreen({
   const [manualName, setManualName] = useState('');
   const [addingMember, setAddingMember] = useState(false);
 
-  // Confirm dialogs (Leave / Delete)
+  // Confirm dialogs (Leave / Delete / Remove member)
   const [confirmAction, setConfirmAction] = useState<'leave' | 'delete' | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
+  const [memberToRemove, setMemberToRemove] = useState<{
+    member: GroupMember;
+    netCents: number;
+  } | null>(null);
+  const [removingMember, setRemovingMember] = useState(false);
 
   // Add Expense Modal state
   const myMember = useMemo(
@@ -254,6 +262,21 @@ export function GroupDetailScreen({
       onToast(err instanceof Error ? err.message : 'Unable to add member.');
     } finally {
       setAddingMember(false);
+    }
+  };
+
+  // Remove member (owner only, settled balance required)
+  const handleConfirmRemoveMember = async () => {
+    if (!memberToRemove) return;
+    setRemovingMember(true);
+    try {
+      await removeMemberFromGroup(group, memberToRemove.member);
+      onToast(`Removed ${memberToRemove.member.name} from "${group.name}".`);
+      setMemberToRemove(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to remove member.');
+    } finally {
+      setRemovingMember(false);
     }
   };
 
@@ -524,7 +547,15 @@ export function GroupDetailScreen({
               </span>
             </div>
 
-            <AvatarStack people={group.members} maxVisible={6} size="sm" />
+            <button
+              type="button"
+              onClick={() => handleSelectTab('balances')}
+              title="View members & balances"
+              aria-label="View members and balances"
+              className="rounded-full transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]/30 dark:focus-visible:ring-white/30 cursor-pointer"
+            >
+              <AvatarStack people={group.members} maxVisible={6} size="sm" />
+            </button>
           </div>
 
           {/* Invite Code Bar */}
@@ -767,21 +798,38 @@ export function GroupDetailScreen({
                         </div>
                       </div>
 
-                      <span
-                        className={`font-money text-base font-bold shrink-0 ${
-                          isPositive
-                            ? 'text-[#2D7A5E] dark:text-emerald-400'
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`font-money text-base font-bold ${
+                            isPositive
+                              ? 'text-[#2D7A5E] dark:text-emerald-400'
+                              : isNegative
+                                ? 'text-[#D96B52] dark:text-[#F09A84]'
+                                : 'text-[#2D7A5E] dark:text-emerald-400'
+                          }`}
+                        >
+                          {isPositive
+                            ? `+${formatCents(netCents, group.currency)}`
                             : isNegative
-                              ? 'text-[#D96B52] dark:text-[#F09A84]'
-                              : 'text-[#2D7A5E] dark:text-emerald-400'
-                        }`}
-                      >
-                        {isPositive
-                          ? `+${formatCents(netCents, group.currency)}`
-                          : isNegative
-                            ? formatCents(netCents, group.currency)
-                            : formatCents(0, group.currency)}
-                      </span>
+                              ? formatCents(netCents, group.currency)
+                              : formatCents(0, group.currency)}
+                        </span>
+                        {isOwner && member.uid !== group.ownerUid && (
+                          <button
+                            type="button"
+                            aria-label={`Remove ${member.name}`}
+                            title={
+                              netCents !== 0
+                                ? 'Settle balance before removing'
+                                : `Remove ${member.name}`
+                            }
+                            onClick={() => setMemberToRemove({ member, netCents })}
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
+                          >
+                            <UserMinus className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -938,6 +986,92 @@ export function GroupDetailScreen({
             </div>
           </>
         )}
+      </AppleModal>
+
+      {/* Remove Member Confirmation / Unsettled Guard Modal */}
+      <AppleModal
+        open={Boolean(memberToRemove)}
+        onClose={() => !removingMember && setMemberToRemove(null)}
+        maxWidthClass="sm:max-w-sm"
+      >
+        {memberToRemove &&
+          (() => {
+            const { member, netCents } = memberToRemove;
+            const hasBalance = netCents !== 0;
+            const hasExpenses = expenses.some(
+              (e) => e.paidByMemberId === member.id || Boolean(e.shares?.[member.id]),
+            );
+            const absAmount = formatCents(Math.abs(netCents), group.currency);
+
+            if (hasBalance) {
+              return (
+                <>
+                  <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                    Cannot remove {member.name}
+                  </h2>
+                  <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
+                    {member.name}{' '}
+                    {netCents < 0 ? `owes ${absAmount}` : `is owed ${absAmount}`} in{' '}
+                    {group.name}. Settle up their balance (or delete their expenses) before
+                    removing them so group totals stay accurate.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5 mt-6">
+                    <button
+                      type="button"
+                      onClick={() => setMemberToRemove(null)}
+                      className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] cursor-pointer"
+                    >
+                      Got it
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemberToRemove(null);
+                        handleSelectTab('settle');
+                      }}
+                      className="py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold cursor-pointer"
+                    >
+                      Go to Settle Up
+                    </button>
+                  </div>
+                </>
+              );
+            }
+
+            return (
+              <>
+                <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                  Remove {member.name}?
+                </h2>
+                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
+                  {member.uid
+                    ? `${member.name} will lose access to "${group.name}" and be removed from the member list.`
+                    : `${member.name} will be removed from "${group.name}".`}
+                  {hasExpenses
+                    ? ' Past expenses they were part of will remain in the ledger.'
+                    : ''}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 mt-6">
+                  <button
+                    type="button"
+                    disabled={removingMember}
+                    onClick={() => setMemberToRemove(null)}
+                    className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={removingMember}
+                    onClick={handleConfirmRemoveMember}
+                    className="py-2.5 rounded-full bg-[#D96B52] hover:bg-[#C65A42] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    {removingMember ? 'Removing...' : 'Remove'}
+                  </button>
+                </div>
+              </>
+            );
+          })()}
       </AppleModal>
 
       {/* Add Expense Modal (Equal / Exact / Percent) */}

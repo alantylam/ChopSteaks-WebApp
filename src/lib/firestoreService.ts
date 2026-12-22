@@ -474,6 +474,38 @@ export async function addManualMemberToGroup(group: ExpenseGroup, rawName: strin
   }
 }
 
+export async function removeMemberFromGroup(group: ExpenseGroup, member: GroupMember): Promise<void> {
+  if (member.uid && member.uid === group.ownerUid) {
+    throw new Error('The group creator cannot be removed. Use Leave or Delete Group instead.');
+  }
+  if (group.members.length <= 1) {
+    throw new Error('A group must have at least one member.');
+  }
+
+  const updatedMembers = group.members.filter((m) => m.id !== member.id);
+  if (updatedMembers.length === group.members.length) {
+    return;
+  }
+
+  const path = `groups/${group.id}`;
+  try {
+    if (member.uid && group.memberUids.includes(member.uid)) {
+      await updateDoc(doc(db, 'groups', group.id), {
+        memberUids: arrayRemove(member.uid),
+        members: updatedMembers,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(doc(db, 'groups', group.id), {
+        members: updatedMembers,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function leaveGroup(group: ExpenseGroup, uid: string): Promise<'left' | 'deleted'> {
   const remainingUids = group.memberUids.filter((id) => id !== uid);
 
