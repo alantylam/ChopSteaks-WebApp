@@ -954,21 +954,30 @@ export function GroupDetailScreen({
                 <span className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5">
                   Split Mode
                 </span>
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900">
-                  {(['equal', 'exact', 'percent'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setExpMode(mode)}
-                      className={`py-2 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
-                        expMode === mode
-                          ? 'bg-white dark:bg-[#1C1C1E] text-emerald-700 dark:text-emerald-400 shadow-sm'
-                          : 'text-[#6C6C70] dark:text-[#98989F]'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
+                <div className="relative p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
+                  <div className="relative grid grid-cols-3">
+                    <span
+                      aria-hidden="true"
+                      className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-lg bg-white dark:bg-[#636366] shadow-sm"
+                      style={{
+                        transform: `translate3d(${(['equal', 'exact', 'percent'] as const).indexOf(expMode) * 100}%, 0, 0)`,
+                      }}
+                    />
+                    {(['equal', 'exact', 'percent'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setExpMode(mode)}
+                        className={`relative z-10 py-2 rounded-lg text-xs font-semibold capitalize transition-colors duration-150 active:scale-[0.98] cursor-pointer ${
+                          expMode === mode
+                            ? 'text-black dark:text-white'
+                            : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
