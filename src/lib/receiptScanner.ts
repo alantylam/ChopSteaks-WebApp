@@ -1,5 +1,6 @@
 import type { CurrencySymbol } from '../types/chopsteaks';
 import { auth } from './firebase';
+import { logError, logInfo, logWarn } from './logger';
 
 export interface ScannedReceiptResult {
   merchant: string;
@@ -17,6 +18,7 @@ export interface ScannedReceiptResult {
   totalCents?: number;
   subtotalMismatchCents?: number;
   warning?: string | null;
+  requestId?: string | null;
 }
 
 function getApiBaseUrl(): string {
@@ -50,7 +52,12 @@ async function compressImageToBase64(file: File): Promise<{ base64: string; mime
         }
       }
       bitmap.close();
-    } catch {
+    } catch (err) {
+      logWarn('image_compression_fallback', {
+        fileType: file.type,
+        fileSize: file.size,
+        reason: err instanceof Error ? err.message : String(err),
+      });
       // Fall through to FileReader below
     }
   }
@@ -94,9 +101,11 @@ async function postScanReceipt(
 
 export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult> {
   if (!file.type.startsWith('image/')) {
+    logWarn('receipt_scan_invalid_file', { fileType: file.type, fileSize: file.size });
     throw new Error('Please choose an image file (JPG, PNG, WEBP, or HEIC).');
   }
 
+  const startedAtMs = Date.now();
   const { base64, mimeType } = await compressImageToBase64(file);
   const endpoint = `${getApiBaseUrl()}/api/scan-receipt`;
   const payload = JSON.stringify({ imageBase64: base64, mimeType });
@@ -105,16 +114,31 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
   try {
     response = await postScanReceipt(endpoint, payload, false);
     if (response.status === 401 && auth.currentUser) {
+      logWarn('receipt_scan_token_refresh_retry', { status: 401 });
       response = await postScanReceipt(endpoint, payload, true);
     }
-  } catch {
+  } catch (err) {
+    logError('receipt_scan_network_error', err, {
+      endpoint,
+      mimeType,
+      payloadBytes: payload.length,
+      durationMs: Date.now() - startedAtMs,
+    });
     throw new Error(
       'Unable to reach the receipt scanner API. You can still add items manually below.',
     );
   }
 
+  const requestId = response.headers.get('x-request-id');
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
+    logError('receipt_scan_non_json_response', undefined, {
+      endpoint,
+      status: response.status,
+      contentType,
+      requestId,
+      durationMs: Date.now() - startedAtMs,
+    });
     throw new Error(
       'AI Receipt Scanner requires a backend server (static GitHub Pages hosts cannot run /api/scan-receipt without VITE_API_BASE_URL). Add items manually below or configure your backend URL.',
     );
@@ -122,10 +146,16 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
 
   const data = (await response.json()) as Partial<ScannedReceiptResult> & { error?: string };
   if (!response.ok) {
+    logError('receipt_scan_api_error', data.error || 'Unknown API error', {
+      status: response.status,
+      requestId,
+      mimeType,
+      durationMs: Date.now() - startedAtMs,
+    });
     throw new Error(data.error || 'Could not scan receipt. Please try again or enter items manually.');
   }
 
-  return {
+  const result: ScannedReceiptResult = {
     merchant: data.merchant || 'Scanned Receipt',
     currency: (data.currency as CurrencySymbol) || '$',
     items: Array.isArray(data.items) ? data.items : [],
@@ -138,5 +168,24 @@ export async function scanReceiptImage(file: File): Promise<ScannedReceiptResult
     subtotalMismatchCents:
       typeof data.subtotalMismatchCents === 'number' ? data.subtotalMismatchCents : 0,
     warning: typeof data.warning === 'string' ? data.warning : null,
+    requestId,
   };
+
+  const summary = {
+    requestId,
+    durationMs: Date.now() - startedAtMs,
+    itemCount: result.items.length,
+    discountTotalCents: result.discountTotalCents,
+    orderDiscountCents: result.orderDiscountCents,
+    subtotalMismatchCents: result.subtotalMismatchCents,
+    hasWarning: Boolean(result.warning),
+  };
+
+  if (result.warning) {
+    logWarn('receipt_scan_completed_with_warning', { ...summary, warning: result.warning });
+  } else {
+    logInfo('receipt_scan_completed', summary);
+  }
+
+  return result;
 }

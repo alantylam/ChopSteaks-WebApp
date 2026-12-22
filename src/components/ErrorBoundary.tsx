@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { logError } from '../lib/logger';
 
 interface State {
   hasError: boolean;
@@ -28,8 +29,10 @@ export class ErrorBoundary extends React.Component<
     return { hasError: true, message: readable };
   }
 
-  componentDidCatch(error: Error) {
-    console.error('ChopSteaks ErrorBoundary caught:', error);
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    logError('error_boundary', error, {
+      componentStack: errorInfo.componentStack?.slice(0, 800),
+    });
   }
 
   render() {

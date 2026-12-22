@@ -8,6 +8,13 @@ GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 FIREBASE_PROJECT_ID = "celestial-student-h5v9p"
 REQUIRE_FIREBASE_AUTH = "true"
 
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 # Set your Gemini API key as an encrypted Worker secret (never commit it):
 #   npx wrangler secret put GEMINI_API_KEY
 #

@@ -167,21 +167,49 @@ export function buildCorsHeaders(origin, env = {}) {
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization';
+    headers['Access-Control-Expose-Headers'] = 'X-Request-Id';
     headers['Access-Control-Max-Age'] = '86400';
   }
 
   return headers;
 }
 
-function jsonResponse(body, status, origin, env) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...buildCorsHeaders(origin, env),
-    },
+function getRequestId(request) {
+  const cfRay = request?.headers?.get('cf-ray');
+  if (cfRay && cfRay.trim()) return cfRay.trim();
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().slice(0, 12);
+  }
+  return `req_${Date.now().toString(36)}`;
+}
+
+function logEvent(level, event, details = {}) {
+  const payload = JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    service: 'chopsteaks-api',
+    event,
+    ...details,
   });
+  if (level === 'error') {
+    console.error(payload);
+  } else if (level === 'warn') {
+    console.warn(payload);
+  } else {
+    console.log(payload);
+  }
+}
+
+function jsonResponse(body, status, origin, env, requestId = null) {
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...buildCorsHeaders(origin, env),
+  };
+  if (requestId) {
+    headers['X-Request-Id'] = requestId;
+  }
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 export function normalizeCurrency(raw) {
@@ -595,6 +623,9 @@ function extractGeminiJsonText(geminiResponse) {
 }
 
 export async function handleScanReceipt(request, env, origin, fetchImpl = fetch) {
+  const requestId = getRequestId(request);
+  const startedAtMs = Date.now();
+
   // 1. Optional Firebase ID token verification (enabled by default)
   const requireAuth = String(env?.REQUIRE_FIREBASE_AUTH ?? 'true').toLowerCase() !== 'false';
   if (requireAuth) {
@@ -602,12 +633,16 @@ export async function handleScanReceipt(request, env, origin, fetchImpl = fetch)
     try {
       await verifyFirebaseIdToken(request.headers.get('Authorization'), projectId, { fetchImpl });
     } catch (err) {
-      console.warn('Firebase auth rejected:', err instanceof Error ? err.message : err);
+      logEvent('warn', 'auth_rejected', {
+        requestId,
+        reason: err instanceof Error ? err.message : String(err),
+      });
       return jsonResponse(
         { error: 'Authentication required. Please sign in to ChopSteaks to scan receipts.' },
         401,
         origin,
         env,
+        requestId,
       );
     }
   }
@@ -835,10 +870,21 @@ async function callGeminiReceiptModel({ model, apiKey, normalizedMime, imageData
   });
 
   if (!primaryResult.ok) {
-    return jsonResponse({ error: primaryResult.error }, primaryResult.status, origin, env);
+    logEvent(primaryResult.status >= 500 ? 'error' : 'warn', 'scan_failed', {
+      requestId,
+      model,
+      status: primaryResult.status,
+      durationMs: Date.now() - startedAtMs,
+      mimeType: normalizedMime,
+      imageBytes: imageBase64.length,
+      error: primaryResult.error,
+    });
+    return jsonResponse({ error: primaryResult.error }, primaryResult.status, origin, env, requestId);
   }
 
   let finalResult = primaryResult.data;
+  let usedModel = model;
+  let fallbackUsed = false;
 
   // If the primary (e.g., lite) model returned a subtotal/total mismatch, retry once with the
   // stronger fallback model and keep whichever result reconciles better.
@@ -847,6 +893,12 @@ async function callGeminiReceiptModel({ model, apiKey, normalizedMime, imageData
     fallbackModel !== model &&
     Math.abs(finalResult.subtotalMismatchCents) >= MISMATCH_THRESHOLD_CENTS
   ) {
+    logEvent('info', 'scan_fallback_retry', {
+      requestId,
+      primaryModel: model,
+      fallbackModel,
+      primaryMismatchCents: finalResult.subtotalMismatchCents,
+    });
     const retryResult = await callGeminiReceiptModel({
       model: fallbackModel,
       apiKey,
@@ -859,43 +911,80 @@ async function callGeminiReceiptModel({ model, apiKey, normalizedMime, imageData
       Math.abs(retryResult.data.subtotalMismatchCents) < Math.abs(finalResult.subtotalMismatchCents)
     ) {
       finalResult = retryResult.data;
+      usedModel = fallbackModel;
+      fallbackUsed = true;
     }
   }
 
-  return jsonResponse(finalResult, 200, origin, env);
+  logEvent(finalResult.warning ? 'warn' : 'info', 'scan_completed', {
+    requestId,
+    model: usedModel,
+    fallbackUsed,
+    durationMs: Date.now() - startedAtMs,
+    mimeType: normalizedMime,
+    imageBytes: imageBase64.length,
+    itemCount: finalResult.items.length,
+    discountTotalCents: finalResult.discountTotalCents,
+    orderDiscountCents: finalResult.orderDiscountCents,
+    subtotalCents: finalResult.subtotalCents,
+    totalCents: finalResult.totalCents,
+    subtotalMismatchCents: finalResult.subtotalMismatchCents,
+    hasWarning: Boolean(finalResult.warning),
+  });
+
+  return jsonResponse(finalResult, 200, origin, env, requestId);
 }
 
 export default {
   async fetch(request, env = {}) {
+    const requestId = getRequestId(request);
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');
 
-    // Enforce CORS origin allowlist for browser requests
-    if (origin && !isAllowedOrigin(origin, env)) {
-      return jsonResponse({ error: 'Origin not allowed.' }, 403, origin, env);
-    }
+    try {
+      // Enforce CORS origin allowlist for browser requests
+      if (origin && !isAllowedOrigin(origin, env)) {
+        logEvent('warn', 'origin_blocked', { requestId, origin, path: url.pathname });
+        return jsonResponse({ error: 'Origin not allowed.' }, 403, origin, env, requestId);
+      }
 
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: buildCorsHeaders(origin, env),
+      if (request.method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: buildCorsHeaders(origin, env),
+        });
+      }
+
+      if (url.pathname === '/api/health') {
+        if (request.method !== 'GET') {
+          return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env, requestId);
+        }
+        return jsonResponse({ ok: true, service: 'chopsteaks-api' }, 200, origin, env, requestId);
+      }
+
+      if (url.pathname === '/api/scan-receipt') {
+        if (request.method !== 'POST') {
+          return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env, requestId);
+        }
+        return await handleScanReceipt(request, env, origin);
+      }
+
+      return jsonResponse({ error: 'Not found.' }, 404, origin, env, requestId);
+    } catch (err) {
+      logEvent('error', 'unhandled_worker_error', {
+        requestId,
+        method: request.method,
+        path: url.pathname,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack?.slice(0, 800) : undefined,
       });
+      return jsonResponse(
+        { error: 'Internal server error while processing request.' },
+        500,
+        origin,
+        env,
+        requestId,
+      );
     }
-
-    if (url.pathname === '/api/health') {
-      if (request.method !== 'GET') {
-        return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env);
-      }
-      return jsonResponse({ ok: true, service: 'chopsteaks-api' }, 200, origin, env);
-    }
-
-    if (url.pathname === '/api/scan-receipt') {
-      if (request.method !== 'POST') {
-        return jsonResponse({ error: 'Method not allowed.' }, 405, origin, env);
-      }
-      return handleScanReceipt(request, env, origin);
-    }
-
-    return jsonResponse({ error: 'Not found.' }, 404, origin, env);
   },
 };
