@@ -235,20 +235,30 @@ function ChopSteaksApp() {
             }
           : null;
 
+  const routeKey =
+    route.view === 'group-detail'
+      ? `group-detail-${route.groupId}`
+      : route.view === 'quick-split'
+        ? `quick-split-${route.splitId || route.preselectedGroupId || 'new'}`
+        : route.view;
+
   return (
-    <div className="min-h-screen bg-[#F3FBF7] dark:bg-[#0D1311] text-slate-900 dark:text-slate-100 flex">
-      {/* Left Navigation Rail (Tablet & Desktop) */}
-      <aside className="hidden md:flex flex-col items-center w-24 shrink-0 border-r border-emerald-200/60 dark:border-slate-800/80 bg-white/80 dark:bg-[#121A17]/90 backdrop-blur-md sticky top-0 h-screen py-6 z-30">
+    <div className="min-h-dvh bg-[#F2F2F7] dark:bg-black text-black dark:text-white flex">
+      {/* Left Sidebar (Tablet & Desktop) */}
+      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-xl sticky top-0 h-dvh p-4 z-30">
         <button
           type="button"
           onClick={() => setRoute({ view: 'home' })}
           aria-label="ChopSteaks Home"
-          className="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-emerald-900/20 flex items-center justify-center mb-8 cursor-pointer hover:scale-105 transition-transform"
+          className="flex items-center gap-2.5 px-2 py-1.5 mb-6 cursor-pointer active:scale-[0.98] transition-transform"
         >
-          <img src={appIcon} alt="" className="w-full h-full object-cover" />
+          <img src={appIcon} alt="" className="w-8 h-8 rounded-xl object-cover shadow-sm" />
+          <span className="font-display text-base font-bold tracking-tight text-black dark:text-white">
+            ChopSteaks
+          </span>
         </button>
 
-        <nav className="flex flex-col items-center gap-3 w-full px-2">
+        <nav className="flex flex-col gap-1 w-full">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeMainTab === item.id;
@@ -257,22 +267,14 @@ function ChopSteaksApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setRoute({ view: item.id })}
-                className={`w-full flex flex-col items-center gap-1 py-2.5 rounded-2xl transition-colors cursor-pointer ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all active:scale-[0.98] cursor-pointer ${
                   active
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-[#0A8F5C]/10 text-[#0A8F5C] dark:bg-[#30D158]/16 dark:text-[#30D158] font-semibold'
+                    : 'text-[#6C6C70] dark:text-[#98989F] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-black dark:hover:text-white'
                 }`}
               >
-                <span
-                  className={`w-12 h-8 rounded-full flex items-center justify-center transition-colors ${
-                    active
-                      ? 'bg-emerald-100 dark:bg-emerald-950/90'
-                      : 'hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                </span>
-                <span className="text-[11px] font-semibold">{item.label}</span>
+                <Icon className="w-[18px] h-[18px]" />
+                <span>{item.label}</span>
               </button>
             );
           })}
@@ -281,7 +283,7 @@ function ChopSteaksApp() {
 
       {/* Main Centered Content Column (max-w-[720px]) */}
       <main className="flex-1 min-w-0 flex justify-center px-4 sm:px-6 pt-5 sm:pt-8">
-        <div className="w-full max-w-[720px]">
+        <div key={routeKey} className="w-full max-w-[720px] animate-screen-enter">
           {route.view === 'home' && (
             <HomeScreen
               profile={profile}
@@ -378,72 +380,71 @@ function ChopSteaksApp() {
         <button
           type="button"
           onClick={fabConfig.onClick}
-          className="fixed right-5 bottom-20 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-display text-sm font-bold shadow-[0_12px_28px_-8px_rgba(5,150,105,0.55)] transition-all active:scale-95 cursor-pointer min-h-[52px]"
+          className="fixed right-4 bottom-24 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black font-display text-sm font-semibold shadow-[0_10px_28px_-8px_rgba(10,143,92,0.5)] dark:shadow-[0_10px_28px_-8px_rgba(48,209,88,0.45)] transition-all active:scale-95 cursor-pointer min-h-[48px]"
         >
-          <Plus className="w-5 h-5" />
+          <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>{fabConfig.label}</span>
         </button>
       )}
 
-      {/* Fixed Bottom Navigation Bar (Mobile Only) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#121A17]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 pb-safe">
-        <div className="grid grid-cols-3 h-16 max-w-md mx-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeMainTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setRoute({ view: item.id })}
-                className={`flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <span
-                  className={`px-4 py-1 rounded-full transition-colors ${
-                    active ? 'bg-emerald-100 dark:bg-emerald-950/90' : ''
+      {/* Floating Frosted Bottom Navigation Pill (Mobile Browser Friendly) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pt-2 pb-safe pointer-events-none">
+        <nav
+          aria-label="Primary Navigation"
+          className="pointer-events-auto ios-glass max-w-sm mx-auto rounded-full border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.55)] p-1.5"
+        >
+          <div className="grid grid-cols-3 gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeMainTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRoute({ view: item.id })}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-2 rounded-full transition-all duration-200 active:scale-95 cursor-pointer ${
+                    active
+                      ? 'bg-[#0A8F5C]/12 text-[#0A8F5C] dark:bg-[#30D158]/18 dark:text-[#30D158]'
+                      : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
-                </span>
-                <span className="text-[11px] font-semibold">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+                  <span className="text-[10px] font-semibold leading-tight">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
-      {/* Delete Split Confirmation Modal */}
+      {/* Delete Split Confirmation Sheet / Modal */}
       {pendingDeleteSplit && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-backdrop-fade"
           onClick={() => setPendingDeleteSplit(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6"
+            className="w-full max-w-sm ios-card rounded-3xl shadow-2xl p-6 animate-sheet-up"
           >
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="font-display text-lg font-bold text-black dark:text-white">
               Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+            <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
               This permanently removes this receipt split from your history.
             </p>
             <div className="grid grid-cols-2 gap-2.5 mt-6">
               <button
                 type="button"
                 onClick={() => setPendingDeleteSplit(null)}
-                className="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeleteSplit}
-                className="py-2.5 rounded-2xl bg-[#E85D4A] hover:bg-rose-600 text-white text-sm font-semibold cursor-pointer"
+                className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
               >
                 Delete
               </button>
@@ -454,7 +455,7 @@ function ChopSteaksApp() {
 
       {/* Non-blocking Toast Feedback */}
       {toast && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl max-w-[90vw] truncate">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1C1C1E]/95 dark:bg-white/95 backdrop-blur-md text-white dark:text-black text-xs font-semibold shadow-xl max-w-[90vw] truncate animate-toast-pop">
           {toast}
         </div>
       )}

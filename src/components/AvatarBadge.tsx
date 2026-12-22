@@ -38,7 +38,7 @@ export function AvatarBadge({
         src={photoURL}
         alt={name}
         referrerPolicy="no-referrer"
-        className={`${sizeClass} rounded-full object-cover ring-2 ring-white dark:ring-[#151E1B] shrink-0 ${className}`}
+        className={`${sizeClass} rounded-full object-cover ring-2 ring-white dark:ring-[#1C1C1E] shrink-0 ${className}`}
       />
     );
   }
@@ -46,7 +46,7 @@ export function AvatarBadge({
   return (
     <span
       title={name}
-      className={`${sizeClass} ${token.bg} ${token.text} rounded-full inline-flex items-center justify-center font-semibold tracking-tight ring-2 ring-white dark:ring-[#151E1B] shrink-0 select-none ${className}`}
+      className={`${sizeClass} ${token.bg} ${token.text} rounded-full inline-flex items-center justify-center font-semibold tracking-tight ring-2 ring-white dark:ring-[#1C1C1E] shrink-0 select-none ${className}`}
     >
       {getInitials(name)}
     </span>
@@ -79,7 +79,7 @@ export function AvatarStack({
         <span
           className={`${
             size === 'xs' ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-xs'
-          } rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#151E1B] shrink-0`}
+          } rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#1C1C1E] shrink-0`}
         >
           +{extra}
         </span>

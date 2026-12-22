@@ -82,19 +82,19 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
   };
 
   return (
-    <div className="space-y-6 pb-24 md:pb-12">
-      <header>
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+    <div className="space-y-5 pb-32 md:pb-12">
+      <header className="pt-1">
+        <h1 className="font-display text-[28px] font-bold tracking-tight text-black dark:text-white leading-tight">
           Settings
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        <p className="text-[13px] text-[#6C6C70] dark:text-[#98989F] mt-0.5">
           Account preferences synced across your devices
         </p>
       </header>
 
       {/* Account Card */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
+      <section className="ios-card rounded-2xl p-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
           <AvatarBadge
             name={profile.displayName}
             colorIndex={hashToColorIndex(profile.uid)}
@@ -102,13 +102,13 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
             size="lg"
           />
           <div className="min-w-0">
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
+            <h2 className="font-display text-[16px] font-semibold text-black dark:text-white truncate">
               {profile.displayName}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[13px] text-[#6C6C70] dark:text-[#98989F] truncate">
               {profile.email}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 mt-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A8F5C] dark:text-[#30D158] mt-1">
               <Cloud className="w-3.5 h-3.5" />
               <span>Cloud sync active</span>
             </div>
@@ -116,18 +116,18 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
         </div>
       </section>
 
-      {/* Dark Theme Toggle Card */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <span className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-            {profile.darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+      {/* Appearance Toggle Row */}
+      <section className="ios-card rounded-2xl p-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="w-9 h-9 rounded-xl bg-[#E9EDF0] dark:bg-[#2C2C2E] text-black dark:text-white flex items-center justify-center shrink-0">
+            {profile.darkMode ? <Moon className="w-[18px] h-[18px]" /> : <Sun className="w-[18px] h-[18px]" />}
           </span>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-              Dark Theme
+            <h2 className="text-[15px] font-medium text-black dark:text-white">
+              Dark Appearance
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {profile.darkMode ? 'Dark slate appearance enabled' : 'Bright mint light appearance'}
+            <p className="text-[12px] text-[#6C6C70] dark:text-[#98989F]">
+              {profile.darkMode ? 'OLED dark mode enabled' : 'Clean light mode enabled'}
             </p>
           </div>
         </div>
@@ -139,32 +139,31 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
           aria-label="Toggle Dark Theme"
           disabled={togglingTheme}
           onClick={handleToggleDarkMode}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-            profile.darkMode ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+          className={`relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+            profile.darkMode ? 'bg-[#30D158]' : 'bg-[#E9E9EA] dark:bg-[#39393D]'
           }`}
         >
           <span
-            className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-              profile.darkMode ? 'translate-x-6' : 'translate-x-1'
+            className={`inline-block h-[27px] w-[27px] transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+              profile.darkMode ? 'translate-x-[22px]' : 'translate-x-[2px]'
             }`}
           />
         </button>
       </section>
 
       {/* Splitting Defaults Form */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-5">
-        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white mb-1">
-          Splitting Defaults
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-          Applied automatically whenever you start a new Quick Split or Group.
-        </p>
+      <section className="space-y-2">
+        <div className="px-1">
+          <h2 className="text-[13px] font-semibold text-[#6C6C70] dark:text-[#98989F]">
+            Splitting Defaults
+          </h2>
+        </div>
 
-        <form onSubmit={handleSaveDefaults} className="space-y-4">
+        <form onSubmit={handleSaveDefaults} className="ios-card rounded-2xl p-4 space-y-4">
           <div>
             <label
               htmlFor="settings-bill-name"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Display Name on Bills
             </label>
@@ -174,14 +173,14 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
               maxLength={60}
               value={billName}
               onChange={(e) => setBillName(e.target.value)}
-              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-transparent px-3.5 py-2.5 text-[15px] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A8F5C] dark:focus:ring-[#30D158]"
             />
           </div>
 
           <div>
             <label
               htmlFor="settings-currency"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Default Currency
             </label>
@@ -189,7 +188,7 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
               id="settings-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-transparent px-3.5 py-2.5 text-[15px] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A8F5C] dark:focus:ring-[#30D158]"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.symbol} value={c.symbol}>
@@ -200,19 +199,19 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
           </div>
 
           <div>
-            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            <span className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5">
               Default Tip Preset
             </span>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28 gap-1">
               {SETTINGS_TIP_PRESETS.map((pct) => (
                 <button
                   key={pct}
                   type="button"
                   onClick={() => setTipPercent(pct)}
-                  className={`font-money py-2.5 rounded-2xl text-xs font-bold border transition-colors cursor-pointer min-h-[42px] ${
+                  className={`font-money py-2 rounded-lg text-[13px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer min-h-[36px] ${
                     tipPercent === pct
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                      ? 'bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm'
+                      : 'text-[#6C6C70] dark:text-[#98989F]'
                   }`}
                 >
                   {pct}%
@@ -224,7 +223,7 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
           <button
             type="submit"
             disabled={savingDefaults}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-[15px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-[48px]"
           >
             {savingDefaults ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -242,7 +241,7 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
       <button
         type="button"
         onClick={handleSignOut}
-        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-3xl bg-white dark:bg-[#151E1B] hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200/80 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900 text-[#E85D4A] font-semibold text-sm shadow-sm transition-colors cursor-pointer min-h-[52px]"
+        className="w-full ios-card inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl hover:bg-[#D70015]/[0.05] text-[#D70015] dark:text-[#FF453A] font-semibold text-[15px] transition-all active:scale-[0.98] cursor-pointer min-h-[50px]"
       >
         <LogOut className="w-4 h-4" />
         Sign Out

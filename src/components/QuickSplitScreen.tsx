@@ -546,7 +546,7 @@ export function QuickSplitScreen({
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="w-10 h-10 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -554,7 +554,7 @@ export function QuickSplitScreen({
             <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white truncate">
               {isEditing ? 'Edit Receipt Split' : 'Quick Split'}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#6C6C70] dark:text-[#98989F]">
               Exact cent math · Proportional tax & tip
             </p>
           </div>
@@ -564,7 +564,7 @@ export function QuickSplitScreen({
           type="button"
           onClick={handleShareBreakdown}
           disabled={items.length === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
         >
           <Share2 className="w-4 h-4" />
           Share
@@ -580,10 +580,10 @@ export function QuickSplitScreen({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`rounded-3xl border-2 border-dashed p-5 transition-all ${
+        className={`rounded-2xl border-2 border-dashed p-5 transition-all ${
           isDragging
             ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50'
-            : 'border-emerald-200/90 dark:border-emerald-800/60 bg-white dark:bg-[#151E1B]'
+            : 'border-emerald-200/90 dark:border-emerald-800/60 bg-white dark:bg-[#1C1C1E]'
         } shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)]`}
       >
         <input
@@ -616,7 +616,7 @@ export function QuickSplitScreen({
             <p className="font-display text-sm font-bold text-slate-900 dark:text-white">
               Scanning receipt with AI Vision...
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-[#6C6C70] dark:text-[#98989F] mt-1">
               Extracting merchant, line items, tax, and tip
             </p>
           </div>
@@ -630,7 +630,7 @@ export function QuickSplitScreen({
                 <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   AI Receipt Scanner
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#6C6C70] dark:text-[#98989F] mt-0.5">
                   Drag & drop a receipt photo, upload an image, or snap with your camera.
                 </p>
               </div>
@@ -640,7 +640,7 @@ export function QuickSplitScreen({
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
               >
                 <Camera className="w-4 h-4" />
                 Camera
@@ -710,12 +710,12 @@ export function QuickSplitScreen({
       </section>
 
       {/* Merchant, Currency, Paid By & Optional Post to Group */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
+      <section className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_116px] gap-3">
           <div>
             <label
               htmlFor="split-title"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Merchant or Bill Title
             </label>
@@ -726,14 +726,14 @@ export function QuickSplitScreen({
               maxLength={120}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Bistro Verde Dinner"
-              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="split-currency"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Currency
             </label>
@@ -742,7 +742,7 @@ export function QuickSplitScreen({
               value={currency}
               disabled={Boolean(selectedGroupId)}
               onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
+              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.symbol} value={c.symbol}>
@@ -757,7 +757,7 @@ export function QuickSplitScreen({
           <div>
             <label
               htmlFor="split-paid-by"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Paid by
             </label>
@@ -765,7 +765,7 @@ export function QuickSplitScreen({
               id="split-paid-by"
               value={paidById}
               onChange={(e) => setPaidById(e.target.value)}
-              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {participants.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -779,7 +779,7 @@ export function QuickSplitScreen({
             <div>
               <label
                 htmlFor="split-group-link"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
               >
                 Post to Group (optional)
               </label>
@@ -787,7 +787,7 @@ export function QuickSplitScreen({
                 id="split-group-link"
                 value={selectedGroupId}
                 onChange={(e) => handleSelectPostGroup(e.target.value)}
-                className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 <option value="">Personal Split (no group)</option>
                 {groups.map((g) => (
@@ -802,13 +802,13 @@ export function QuickSplitScreen({
       </section>
 
       {/* 1-Tap Claiming Participant Chip Bar */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-3.5">
+      <section className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
               1-Tap Claiming
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#6C6C70] dark:text-[#98989F]">
               Select a person, then tap receipt items below to assign them.
             </p>
           </div>
@@ -830,7 +830,7 @@ export function QuickSplitScreen({
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all shrink-0 cursor-pointer min-h-[40px] ${
               activeClaimer === 'everyone'
                 ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm'
-                : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.14] hover:bg-slate-100'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -848,7 +848,7 @@ export function QuickSplitScreen({
                 className={`inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border transition-all shrink-0 min-h-[40px] ${
                   selected
                     ? `${token.softBg} ${token.softBorder} ring-2 ring-offset-1 ring-emerald-500/30 dark:ring-offset-[#151E1B]`
-                    : 'bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                    : 'bg-white dark:bg-slate-900/70 border-slate-200 dark:border-white/[0.14] hover:border-slate-300'
                 }`}
               >
                 <button
@@ -900,11 +900,11 @@ export function QuickSplitScreen({
               maxLength={60}
               onChange={(e) => setNewPersonName(e.target.value)}
               placeholder="Enter person's name"
-              className="flex-1 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer min-h-[40px]"
+              className="px-4 py-2 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-xs font-semibold cursor-pointer min-h-[40px]"
             >
               Add
             </button>
@@ -923,12 +923,12 @@ export function QuickSplitScreen({
       </section>
 
       {/* Receipt Items + Inline Quick-Add */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
+      <section className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
             Receipt Items ({items.length})
           </h2>
-          <span className="font-money text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span className="font-money text-xs font-semibold text-[#6C6C70] dark:text-[#98989F]">
             Subtotal {formatCents(calc.itemsSubtotalCents, currency)}
           </span>
         </div>
@@ -964,7 +964,7 @@ export function QuickSplitScreen({
             maxLength={100}
             onChange={(e) => setNewItemName(e.target.value)}
             placeholder="Item name (e.g., Ribeye Steak)"
-            className="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <input
             type="text"
@@ -972,7 +972,7 @@ export function QuickSplitScreen({
             value={newItemPrice}
             onChange={(e) => setNewItemPrice(e.target.value)}
             placeholder={`${currency}0.00`}
-            className="font-money rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="font-money rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <input
             type="number"
@@ -981,11 +981,11 @@ export function QuickSplitScreen({
             value={newItemQty}
             onChange={(e) => setNewItemQty(e.target.value)}
             aria-label="Quantity"
-            className="font-money rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="font-money rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer min-h-[42px]"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold transition-colors cursor-pointer min-h-[42px]"
           >
             <Plus className="w-4 h-4" />
             Add
@@ -994,7 +994,7 @@ export function QuickSplitScreen({
 
         {/* Item Cards */}
         {items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 py-8 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="rounded-2xl border border-dashed border-slate-200 dark:border-white/[0.10] py-8 px-4 text-center text-sm text-[#6C6C70] dark:text-[#98989F]">
             Scan a receipt above or add items manually to start splitting.
           </div>
         ) : (
@@ -1013,7 +1013,7 @@ export function QuickSplitScreen({
                   ? `${activeColorToken.softBg} ${activeColorToken.softBorder}`
                   : claimedByActive && activeClaimer === 'everyone'
                     ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
-                    : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700';
+                    : 'bg-slate-50/70 dark:bg-slate-900/50 border-black/[0.08] dark:border-white/[0.10] hover:border-slate-300 dark:hover:border-slate-700';
 
               if (isEditingThis) {
                 return (
@@ -1027,14 +1027,14 @@ export function QuickSplitScreen({
                         value={editItemName}
                         maxLength={100}
                         onChange={(e) => setEditItemName(e.target.value)}
-                        className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                        className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-3 py-2 text-sm text-slate-900 dark:text-white"
                       />
                       <input
                         type="text"
                         inputMode="decimal"
                         value={editItemPrice}
                         onChange={(e) => setEditItemPrice(e.target.value)}
-                        className="font-money rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                        className="font-money rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-3 py-2 text-sm text-slate-900 dark:text-white"
                       />
                       <input
                         type="number"
@@ -1042,7 +1042,7 @@ export function QuickSplitScreen({
                         max={99}
                         value={editItemQty}
                         onChange={(e) => setEditItemQty(e.target.value)}
-                        className="font-money rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                        className="font-money rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-3 py-2 text-sm text-slate-900 dark:text-white"
                       />
                     </div>
                     <div className="flex justify-end gap-2">
@@ -1087,7 +1087,7 @@ export function QuickSplitScreen({
                           {item.name}
                         </span>
                         {item.quantity > 1 && (
-                          <span className="font-money text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                          <span className="font-money text-xs text-[#6C6C70] dark:text-[#98989F] shrink-0">
                             ×{item.quantity} ({formatCents(item.unitPriceCents, currency)})
                           </span>
                         )}
@@ -1154,14 +1154,14 @@ export function QuickSplitScreen({
       </section>
 
       {/* Tax, Fees & Tip Section */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
+      <section className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_22px_-14px_rgba(15,23,42,0.1)] p-5 space-y-4">
         <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
           Tax, Fees & Tip
         </h2>
 
         {/* Quick Tip Presets */}
         <div>
-          <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
+          <span className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-2">
             Tip Preset (auto-updates with items)
           </span>
           <div className="grid grid-cols-5 gap-2">
@@ -1177,8 +1177,8 @@ export function QuickSplitScreen({
                   }}
                   className={`font-money py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer min-h-[40px] ${
                     active
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                      ? 'bg-[#0A8F5C] dark:bg-[#30D158] text-white dark:text-black border-[#0A8F5C] dark:border-[#30D158] shadow-sm'
+                      : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.14] hover:border-emerald-300'
                   }`}
                 >
                   {pct}%
@@ -1192,7 +1192,7 @@ export function QuickSplitScreen({
           <div>
             <label
               htmlFor="split-tax"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Tax ({currency})
             </label>
@@ -1203,14 +1203,14 @@ export function QuickSplitScreen({
               value={taxInput}
               onChange={(e) => setTaxInput(e.target.value)}
               placeholder="0.00"
-              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="split-fees"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Fees ({currency})
             </label>
@@ -1221,14 +1221,14 @@ export function QuickSplitScreen({
               value={feesInput}
               onChange={(e) => setFeesInput(e.target.value)}
               placeholder="0.00"
-              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
           <div className="col-span-2 sm:col-span-1">
             <label
               htmlFor="split-tip-manual"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
             >
               Tip ({currency}){tipPercent >= 0 ? ` · ${tipPercent}%` : ' · Custom'}
             </label>
@@ -1242,25 +1242,25 @@ export function QuickSplitScreen({
                 setManualTipInput(e.target.value);
               }}
               placeholder="0.00"
-              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
         </div>
       </section>
 
       {/* Live Per-Person Breakdown Card */}
-      <section className="bg-white dark:bg-[#151E1B] rounded-3xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-[0_10px_28px_-14px_rgba(5,150,105,0.18)] p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <section className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-[0_10px_28px_-14px_rgba(5,150,105,0.18)] p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.10]">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Live Breakdown
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#6C6C70] dark:text-[#98989F]">
               Largest-remainder rounding · Zero penny drift
             </p>
           </div>
           <div className="text-right">
-            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span className="block text-[11px] font-medium text-[#6C6C70] dark:text-[#98989F]">
               Receipt Total
             </span>
             <span className="font-money text-xl font-bold text-emerald-700 dark:text-emerald-400">
@@ -1292,7 +1292,7 @@ export function QuickSplitScreen({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-money">
+                  <p className="text-xs text-[#6C6C70] dark:text-[#98989F] font-money">
                     {row.itemCount} item{row.itemCount === 1 ? '' : 's'} · tax{' '}
                     {formatCents(row.taxCents, currency)} · tip{' '}
                     {formatCents(row.tipCents, currency)}
@@ -1320,7 +1320,7 @@ export function QuickSplitScreen({
             type="button"
             onClick={handleShareBreakdown}
             disabled={items.length === 0}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer min-h-[48px]"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer min-h-[48px]"
           >
             <Share2 className="w-4 h-4" />
             Share Breakdown
@@ -1330,7 +1330,7 @@ export function QuickSplitScreen({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-[48px]"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-[48px]"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

@@ -381,7 +381,7 @@ export function GroupDetailScreen({
           onClick={onBack}
           className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer min-h-[40px]"
         >
-          <span className="w-9 h-9 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 inline-flex items-center justify-center">
+          <span className="w-9 h-9 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] inline-flex items-center justify-center">
             <ArrowLeft className="w-4 h-4" />
           </span>
           <span className="hidden sm:inline">Groups</span>
@@ -392,7 +392,7 @@ export function GroupDetailScreen({
             type="button"
             onClick={() => setAddMemberOpen(true)}
             title="Add manual member"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer min-h-[38px]"
           >
             <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Add Member</span>
@@ -402,7 +402,7 @@ export function GroupDetailScreen({
             type="button"
             onClick={handleShareSettleUp}
             title="Share settle-up summary"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer min-h-[38px]"
           >
             <Share2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span className="hidden sm:inline">Summary</span>
@@ -412,7 +412,7 @@ export function GroupDetailScreen({
             type="button"
             onClick={() => setConfirmAction('leave')}
             title="Leave Group"
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#E85D4A] hover:border-rose-200 cursor-pointer min-h-[38px]"
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#E85D4A] hover:border-rose-200 cursor-pointer min-h-[38px]"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Leave</span>
@@ -423,7 +423,7 @@ export function GroupDetailScreen({
               type="button"
               onClick={() => setConfirmAction('delete')}
               title="Delete Group"
-              className="w-9 h-9 rounded-full bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 inline-flex items-center justify-center text-slate-500 hover:text-[#E85D4A] hover:border-rose-200 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.10] inline-flex items-center justify-center text-slate-500 hover:text-[#E85D4A] hover:border-rose-200 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -432,7 +432,7 @@ export function GroupDetailScreen({
       </header>
 
       {/* Group Hero Card */}
-      <section className="rounded-3xl bg-gradient-to-br from-emerald-100/95 via-[#E7F8F0] to-blue-50/80 dark:from-emerald-950/80 dark:via-[#122620] dark:to-[#131E29] border border-emerald-200/70 dark:border-emerald-800/50 shadow-[0_10px_28px_-14px_rgba(5,150,105,0.22)] p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl bg-gradient-to-br from-emerald-100/95 via-[#E7F8F0] to-blue-50/80 dark:from-emerald-950/80 dark:via-[#122620] dark:to-[#131E29] border border-emerald-200/70 dark:border-emerald-800/50 shadow-[0_10px_28px_-14px_rgba(5,150,105,0.22)] p-5 sm:p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0">
             <GroupCategoryBadge category={group.category} size="lg" />
@@ -450,7 +450,7 @@ export function GroupDetailScreen({
           <button
             type="button"
             onClick={() => onScanForGroup(group.id)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer shrink-0 min-h-[40px]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-xs font-semibold shadow-sm transition-colors cursor-pointer shrink-0 min-h-[40px]"
           >
             <Camera className="w-4 h-4" />
             <span>Scan Receipt</span>
@@ -473,7 +473,7 @@ export function GroupDetailScreen({
         {/* Invite Code Bar */}
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-emerald-800/60 px-3.5 py-2.5">
           <div className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6C6C70] dark:text-[#98989F]">
               Invite Code
             </span>
             <span className="font-money text-sm font-bold tracking-widest text-slate-900 dark:text-white">
@@ -508,7 +508,7 @@ export function GroupDetailScreen({
       </section>
 
       {/* Three Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white dark:bg-[#151E1B] border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
         {(
           [
             { id: 'expenses', label: `Expenses (${expenses.length})` },
@@ -522,10 +522,10 @@ export function GroupDetailScreen({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap truncate min-h-[42px] ${
+              className={`py-2 px-2 rounded-lg text-xs sm:text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap truncate min-h-[38px] ${
                 active
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  ? 'bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm'
+                  : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
               }`}
             >
               {tab.label}
@@ -542,19 +542,19 @@ export function GroupDetailScreen({
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-20 rounded-3xl bg-white/70 dark:bg-[#151E1B]/70 border border-slate-200/60 dark:border-slate-800 animate-pulse"
+                  className="h-20 rounded-2xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.06] dark:border-white/[0.10] animate-pulse"
                 />
               ))}
             </div>
           ) : expenses.length === 0 ? (
-            <div className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center">
+            <div className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] p-8 text-center">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
                 <Receipt className="w-6 h-6" />
               </div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 No expenses recorded yet
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1">
                 Tap Add Expense or Scan Receipt to start tracking group costs.
               </p>
             </div>
@@ -565,10 +565,10 @@ export function GroupDetailScreen({
               return (
                 <div
                   key={exp.id}
-                  className={`rounded-3xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+                  className={`rounded-2xl border p-4 flex items-center justify-between gap-3 transition-colors ${
                     exp.isSettlement
                       ? 'bg-emerald-50/85 dark:bg-emerald-950/40 border-emerald-200/90 dark:border-emerald-800/70'
-                      : 'bg-white dark:bg-[#151E1B] border-slate-200/80 dark:border-slate-800 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)]'
+                      : 'bg-white dark:bg-[#1C1C1E] border-black/[0.08] dark:border-white/[0.10] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)]'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -595,7 +595,7 @@ export function GroupDetailScreen({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      <p className="text-xs text-[#6C6C70] dark:text-[#98989F] mt-0.5 truncate">
                         {exp.isSettlement
                           ? `${formatRelativeTime(exp.createdAtMs)}`
                           : `Paid by ${payer?.name || 'Member'} · ${exp.splitMode} (${splitCount}) · ${formatRelativeTime(exp.createdAtMs)}`}
@@ -638,7 +638,7 @@ export function GroupDetailScreen({
             return (
               <div
                 key={member.id}
-                className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] p-4 flex items-center justify-between gap-3"
+                className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] p-4 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <AvatarBadge
@@ -663,7 +663,7 @@ export function GroupDetailScreen({
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : isNegative
                             ? 'text-[#E85D4A] dark:text-rose-400'
-                            : 'text-slate-500 dark:text-slate-400'
+                            : 'text-[#6C6C70] dark:text-[#98989F]'
                       }`}
                     >
                       {isPositive
@@ -700,7 +700,7 @@ export function GroupDetailScreen({
       {activeTab === 'settle' && (
         <section className="space-y-3">
           {transfers.length === 0 ? (
-            <div className="bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-950/50 dark:to-teal-950/30 rounded-3xl border border-emerald-200/80 dark:border-emerald-800/60 p-8 text-center">
+            <div className="bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-950/50 dark:to-teal-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 p-8 text-center">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/70 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-3">
                 <PartyPopper className="w-7 h-7" />
               </div>
@@ -718,7 +718,7 @@ export function GroupDetailScreen({
               return (
                 <div
                   key={key}
-                  className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <AvatarBadge
@@ -742,7 +742,7 @@ export function GroupDetailScreen({
                     type="button"
                     disabled={isBusy}
                     onClick={() => handleMarkSettled(transfer)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
                   >
                     {isBusy ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -761,12 +761,12 @@ export function GroupDetailScreen({
       {/* Add Manual Member Modal */}
       {addMemberOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
           onClick={() => !addingMember && setAddMemberOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm bg-white dark:bg-[#151E1B] rounded-t-3xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6"
+            className="w-full sm:max-w-sm bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 animate-sheet-up"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -788,12 +788,12 @@ export function GroupDetailScreen({
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
                 placeholder="Member name (e.g., Jordan)"
-                className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <button
                 type="submit"
                 disabled={addingMember || !manualName.trim()}
-                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer min-h-[46px]"
+                className="w-full py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold disabled:opacity-50 cursor-pointer min-h-[46px]"
               >
                 {addingMember ? 'Adding...' : 'Add to Group'}
               </button>
@@ -805,19 +805,19 @@ export function GroupDetailScreen({
       {/* Leave / Delete Confirmation Modal */}
       {confirmAction && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center animate-backdrop-fade p-4"
           onClick={() => !actionBusy && setConfirmAction(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6"
+            className="w-full max-w-sm bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 animate-sheet-up"
           >
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
               {confirmAction === 'delete' || isLastSyncedMember
                 ? `Delete "${group.name}"?`
                 : `Leave "${group.name}"?`}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+            <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-2">
               {confirmAction === 'delete'
                 ? 'This permanently removes the group and its invite code for all members.'
                 : isLastSyncedMember
@@ -855,12 +855,12 @@ export function GroupDetailScreen({
       {/* Add Expense Modal (Equal / Exact / Percent) */}
       {addExpenseOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
           onClick={() => !submittingExpense && onSetAddExpenseOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg bg-white dark:bg-[#151E1B] rounded-t-3xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6 max-h-[92vh] overflow-y-auto"
+            className="w-full sm:max-w-lg bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 max-h-[92vh] animate-sheet-up overflow-y-auto"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -880,7 +880,7 @@ export function GroupDetailScreen({
               <div>
                 <label
                   htmlFor="exp-desc"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                  className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                 >
                   Description
                 </label>
@@ -892,7 +892,7 @@ export function GroupDetailScreen({
                   value={expDesc}
                   onChange={(e) => setExpDesc(e.target.value)}
                   placeholder="e.g., Airbnb Cabin, Gas, Dinner"
-                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -900,7 +900,7 @@ export function GroupDetailScreen({
                 <div>
                   <label
                     htmlFor="exp-amount"
-                    className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                   >
                     Total Amount ({group.currency})
                   </label>
@@ -911,14 +911,14 @@ export function GroupDetailScreen({
                     value={expAmount}
                     onChange={(e) => setExpAmount(e.target.value)}
                     placeholder="0.00"
-                    className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="font-money w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="exp-paid-by"
-                    className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                   >
                     Paid by
                   </label>
@@ -926,7 +926,7 @@ export function GroupDetailScreen({
                     id="exp-paid-by"
                     value={expPaidBy}
                     onChange={(e) => setExpPaidBy(e.target.value)}
-                    className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     {group.members.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -939,7 +939,7 @@ export function GroupDetailScreen({
 
               {/* Split Mode Segmented Picker */}
               <div>
-                <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                <span className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5">
                   Split Mode
                 </span>
                 <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900">
@@ -950,8 +950,8 @@ export function GroupDetailScreen({
                       onClick={() => setExpMode(mode)}
                       className={`py-2 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
                         expMode === mode
-                          ? 'bg-white dark:bg-[#151E1B] text-emerald-700 dark:text-emerald-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
+                          ? 'bg-white dark:bg-[#1C1C1E] text-emerald-700 dark:text-emerald-400 shadow-sm'
+                          : 'text-[#6C6C70] dark:text-[#98989F]'
                       }`}
                     >
                       {mode}
@@ -963,7 +963,7 @@ export function GroupDetailScreen({
               {/* Mode Content */}
               {expMode === 'equal' && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between text-xs text-[#6C6C70] dark:text-[#98989F]">
                     <span>Tap members to include</span>
                     <span>
                       {includedIds.length} of {group.members.length} selected
@@ -987,7 +987,7 @@ export function GroupDetailScreen({
                           className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border transition-colors cursor-pointer ${
                             checked
                               ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
-                              : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 opacity-65'
+                              : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200 dark:border-white/[0.10] opacity-65'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1031,7 +1031,7 @@ export function GroupDetailScreen({
                     {group.members.map((m) => (
                       <div
                         key={m.id}
-                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800"
+                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-black/[0.08] dark:border-white/[0.10]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
@@ -1047,7 +1047,7 @@ export function GroupDetailScreen({
                             setExactInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
                           }
                           placeholder="0.00"
-                          className="font-money w-28 text-right rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-sm text-slate-900 dark:text-white"
+                          className="font-money w-28 text-right rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-2.5 py-1.5 text-sm text-slate-900 dark:text-white"
                         />
                       </div>
                     ))}
@@ -1074,7 +1074,7 @@ export function GroupDetailScreen({
                     {group.members.map((m) => (
                       <div
                         key={m.id}
-                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800"
+                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-black/[0.08] dark:border-white/[0.10]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
@@ -1082,7 +1082,7 @@ export function GroupDetailScreen({
                             <span className="block text-sm font-medium text-slate-900 dark:text-white truncate">
                               {m.name}
                             </span>
-                            <span className="font-money text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-money text-[11px] text-[#6C6C70] dark:text-[#98989F]">
                               {formatCents(percentAllocation.map[m.id] ?? 0, group.currency)}
                             </span>
                           </div>
@@ -1100,7 +1100,7 @@ export function GroupDetailScreen({
                                 [m.id]: e.target.value,
                               }))
                             }
-                            className="font-money w-20 text-right rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-sm text-slate-900 dark:text-white"
+                            className="font-money w-20 text-right rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-2.5 py-1.5 text-sm text-slate-900 dark:text-white"
                           />
                           <span className="text-xs font-semibold text-slate-500">%</span>
                         </div>
@@ -1119,7 +1119,7 @@ export function GroupDetailScreen({
               <button
                 type="submit"
                 disabled={submittingExpense}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 disabled:opacity-60 cursor-pointer min-h-[48px]"
+                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold shadow-md shadow-emerald-600/20 disabled:opacity-60 cursor-pointer min-h-[48px]"
               >
                 {submittingExpense && <Loader2 className="w-4 h-4 animate-spin" />}
                 {submittingExpense ? 'Saving Expense...' : 'Save Expense'}

@@ -124,14 +124,14 @@ export function GroupsScreen({
   };
 
   return (
-    <div className="space-y-6 pb-24 md:pb-12">
+    <div className="space-y-6 pb-32 md:pb-12">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
             Groups & Trips
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-[#6C6C70] dark:text-[#98989F] mt-0.5">
             Real-time shared ledgers with instant invite codes
           </p>
         </div>
@@ -142,7 +142,7 @@ export function GroupsScreen({
             setJoinError(null);
             setJoinModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-[#151E1B] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200/80 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 shadow-sm transition-colors cursor-pointer min-h-[42px]"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-[#1C1C1E] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-black/[0.08] dark:border-white/[0.14] text-sm font-semibold text-slate-800 dark:text-slate-100 shadow-sm transition-colors cursor-pointer min-h-[42px]"
         >
           <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           Join
@@ -155,26 +155,26 @@ export function GroupsScreen({
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-28 rounded-3xl bg-white/70 dark:bg-[#151E1B]/70 border border-slate-200/60 dark:border-slate-800 animate-pulse"
+              className="h-28 rounded-2xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.06] dark:border-white/[0.10] animate-pulse"
             />
           ))}
         </div>
       ) : groups.length === 0 ? (
-        <div className="bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center">
+        <div className="bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] p-8 text-center">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-100/90 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
             <Users className="w-6 h-6" />
           </div>
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
             No groups yet
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+          <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1 max-w-xs mx-auto">
             Start a group for a trip, dinner, or apartment—or join a friend&apos;s group using their invite code.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => onSetCreateModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               New Group
@@ -196,7 +196,7 @@ export function GroupsScreen({
               key={group.id}
               type="button"
               onClick={() => onOpenGroup(group.id)}
-              className="w-full text-left bg-white dark:bg-[#151E1B] hover:border-emerald-300 dark:hover:border-emerald-700 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all active:scale-[0.99] cursor-pointer"
+              className="w-full text-left bg-white dark:bg-[#1C1C1E] hover:border-emerald-300 dark:hover:border-emerald-700 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-[0_6px_22px_-14px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all active:scale-[0.99] cursor-pointer"
             >
               <div className="flex items-start gap-3.5">
                 <GroupCategoryBadge category={group.category} size="md" />
@@ -209,7 +209,7 @@ export function GroupsScreen({
                       {group.currency}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-[#6C6C70] dark:text-[#98989F] mt-0.5">
                     {group.category} · {group.members.length} member
                     {group.members.length === 1 ? '' : 's'} · Updated{' '}
                     {formatRelativeTime(group.updatedAtMs)}
@@ -217,10 +217,10 @@ export function GroupsScreen({
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
+              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/[0.10] flex items-center justify-between gap-3">
                 <AvatarStack people={group.members} maxVisible={5} size="xs" />
 
-                <span className="font-money text-xs font-semibold tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                <span className="font-money text-xs font-semibold tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.14]">
                   {group.inviteCode}
                 </span>
               </div>
@@ -232,12 +232,12 @@ export function GroupsScreen({
       {/* Create Group Modal */}
       {createModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
           onClick={() => !creating && onSetCreateModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-white dark:bg-[#151E1B] rounded-t-3xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6 max-h-[90vh] overflow-y-auto"
+            className="w-full sm:max-w-md bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 max-h-[90vh] animate-sheet-up overflow-y-auto"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -257,7 +257,7 @@ export function GroupsScreen({
               <div>
                 <label
                   htmlFor="create-group-name"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                  className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                 >
                   Group Name
                 </label>
@@ -269,12 +269,12 @@ export function GroupsScreen({
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="e.g., Tahoe Ski Weekend"
-                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                <span className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5">
                   Category
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -285,8 +285,8 @@ export function GroupsScreen({
                       onClick={() => setCategory(cat)}
                       className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer min-h-[38px] ${
                         category === cat
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                          ? 'bg-[#0A8F5C] dark:bg-[#30D158] text-white dark:text-black border-[#0A8F5C] dark:border-[#30D158]'
+                          : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.14] hover:border-emerald-300'
                       }`}
                     >
                       {cat}
@@ -298,7 +298,7 @@ export function GroupsScreen({
               <div>
                 <label
                   htmlFor="create-group-currency"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                  className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                 >
                   Currency
                 </label>
@@ -306,7 +306,7 @@ export function GroupsScreen({
                   id="create-group-currency"
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   {CURRENCY_OPTIONS.map((c) => (
                     <option key={c.symbol} value={c.symbol}>
@@ -319,7 +319,7 @@ export function GroupsScreen({
               <div>
                 <label
                   htmlFor="create-group-manual"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                  className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                 >
                   Optional Manual Members (friends without an account yet)
                 </label>
@@ -337,7 +337,7 @@ export function GroupsScreen({
                       }
                     }}
                     placeholder="Add a name..."
-                    className="flex-1 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="flex-1 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                   <button
                     type="button"
@@ -380,7 +380,7 @@ export function GroupsScreen({
               <button
                 type="submit"
                 disabled={creating}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
+                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-[48px]"
               >
                 {creating && <Loader2 className="w-4 h-4 animate-spin" />}
                 {creating ? 'Creating Group...' : 'Create Group'}
@@ -393,12 +393,12 @@ export function GroupsScreen({
       {/* Join Group Modal */}
       {joinModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center animate-backdrop-fade justify-center p-0 sm:p-4"
           onClick={() => !joining && setJoinModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm bg-white dark:bg-[#151E1B] rounded-t-3xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6"
+            className="w-full sm:max-w-sm bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 animate-sheet-up"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -418,7 +418,7 @@ export function GroupsScreen({
               <div>
                 <label
                   htmlFor="join-invite-code"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5"
+                  className="block text-xs font-semibold text-[#6C6C70] dark:text-[#98989F] mb-1.5"
                 >
                   Enter 6–10 Character Invite Code
                 </label>
@@ -434,7 +434,7 @@ export function GroupsScreen({
                     )
                   }
                   placeholder="e.g., K7M9P2X"
-                  className="font-money tracking-widest uppercase text-center text-lg font-bold w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="font-money tracking-widest uppercase text-center text-lg font-bold w-full rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/[0.14] px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -447,7 +447,7 @@ export function GroupsScreen({
               <button
                 type="submit"
                 disabled={joining || inviteCodeInput.trim().length < 6}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-50 cursor-pointer min-h-[48px]"
+                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer min-h-[48px]"
               >
                 {joining && <Loader2 className="w-4 h-4 animate-spin" />}
                 {joining ? 'Joining...' : 'Join Group'}
