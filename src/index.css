@@ -2,18 +2,22 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Helvetica Neue", system-ui, sans-serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #F2F2F7;
-  --color-canvas-dark: #000000;
+  /* Cupertino Editorial Warm Ceramic Palette */
+  --color-canvas: #FAF9F6;
+  --color-canvas-dark: #141311;
   --color-surface: #FFFFFF;
-  --color-surface-dark: #1C1C1E;
-  --color-mint: #0A8F5C;
-  --color-mint-dark: #30D158;
-  --color-coral: #E85D4A;
-  --color-coral-soft: #FEF2F0;
+  --color-surface-dark: #1D1B18;
+  --color-surface-muted: #F1EFEA;
+  --color-surface-muted-dark: #25221E;
+  --color-ink: #1C1917;
+  --color-ink-dark: #F5F5F4;
+  --color-coral: #D96B52;
+  --color-coral-soft: #FDF1EC;
+  --color-sage: #2D7A5E;
 }
 
 @layer base {
@@ -29,45 +33,111 @@
   }
 
   .font-money {
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.015em;
   }
 }
 
-/* Mint iOS translucent frosted glass for sticky bars & floating nav */
-.ios-glass {
-  background-color: rgba(249, 249, 251, 0.84);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+/* Warm Ceramic Editorial Backdrop (subtle warm ambient light) */
+.bg-cupertino-canvas {
+  background-color: #FAF9F6;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(250, 210, 194, 0.24), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 95% 20%, rgba(223, 232, 220, 0.26), transparent 60%);
 }
 
-.dark .ios-glass {
-  background-color: rgba(28, 28, 30, 0.80);
+.dark .bg-cupertino-canvas {
+  background-color: #141311;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 50% -15%, rgba(217, 107, 82, 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 90% 15%, rgba(74, 138, 114, 0.1), transparent 60%);
 }
 
-/* Subtle grouped card & separator helpers */
-.ios-card {
+/* Signature Apple-Card-inspired Warm Gradient Mesh */
+.cupertino-hero-mesh {
+  background-color: #F7EFE7;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(253, 217, 181, 0.92) 0%, transparent 56%),
+    radial-gradient(circle at 52% 8%, rgba(248, 192, 174, 0.85) 0%, transparent 58%),
+    radial-gradient(circle at 90% 82%, rgba(212, 226, 210, 0.92) 0%, transparent 60%),
+    radial-gradient(circle at 20% 92%, rgba(245, 238, 228, 0.9) 0%, transparent 55%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+    0 20px 44px -22px rgba(28, 25, 23, 0.16),
+    0 4px 14px -6px rgba(28, 25, 23, 0.06);
+}
+
+.dark .cupertino-hero-mesh {
+  background-color: #1C1916;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(168, 96, 62, 0.48) 0%, transparent 58%),
+    radial-gradient(circle at 54% 10%, rgba(154, 78, 72, 0.42) 0%, transparent 58%),
+    radial-gradient(circle at 88% 84%, rgba(62, 102, 86, 0.46) 0%, transparent 62%),
+    radial-gradient(circle at 18% 90%, rgba(34, 30, 26, 0.85) 0%, transparent 58%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 24px 52px -24px rgba(0, 0, 0, 0.7),
+    0 4px 16px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Soft ceramic card surface */
+.cupertino-card {
   background-color: #FFFFFF;
-  border: 0.5px solid rgba(60, 60, 67, 0.11);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(28, 25, 23, 0.075);
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.03),
+    0 10px 28px -18px rgba(28, 25, 23, 0.11);
 }
 
-.dark .ios-card {
-  background-color: #1C1C1E;
-  border: 0.5px solid rgba(84, 84, 88, 0.45);
-  box-shadow: none;
+.dark .cupertino-card {
+  background-color: #1D1B18;
+  border: 1px solid rgba(245, 245, 244, 0.08);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 14px 32px -18px rgba(0, 0, 0, 0.55);
 }
 
-/* Clean Mint iOS landing background */
-.bg-blueprint-grid {
-  background-color: #F2F2F7;
-  background-image: radial-gradient(circle at 50% 0%, rgba(10, 143, 92, 0.08), transparent 55%);
+/* Frosted ceramic glass pill (header & mobile bottom dock) */
+.cupertino-glass {
+  background-color: rgba(250, 249, 246, 0.78);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 12px 32px -12px rgba(28, 25, 23, 0.14);
 }
 
-.dark .bg-blueprint-grid {
-  background-color: #000000;
-  background-image: radial-gradient(circle at 50% 0%, rgba(48, 209, 88, 0.10), transparent 55%);
+.dark .cupertino-glass {
+  background-color: rgba(29, 27, 24, 0.78);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(245, 245, 244, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px -12px rgba(0, 0, 0, 0.65);
+}
+
+/* Subtle animated scan beam for AI Receipt Scanner */
+@keyframes scanBeam {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(320%);
+    opacity: 0;
+  }
+}
+
+.animate-scan-beam {
+  animation: scanBeam 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 /* Hide horizontal scrollbar nicely on carousels and chip bars */
@@ -80,84 +150,5 @@
 }
 
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
-}
-
-/* Smooth Apple-inspired motion keyframes (GPU-composited only) */
-@keyframes screenEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes backdropFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes toastPop {
-  from {
-    opacity: 0;
-    transform: translate3d(-50%, -14px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
-  }
-}
-
-@keyframes listItemEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.animate-screen-enter {
-  animation: screenEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.animate-backdrop-fade {
-  animation: backdropFade 200ms ease-out both;
-}
-
-.animate-toast-pop {
-  animation: toastPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-list-item {
-  animation: listItemEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.ios-pill-slide {
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-screen-enter,
-  .animate-backdrop-fade,
-  .animate-toast-pop,
-  .animate-list-item {
-    animation: none !important;
-  }
-  .ios-pill-slide {
-    transition: none !important;
-  }
-  html {
-    scroll-behavior: auto;
-  }
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }

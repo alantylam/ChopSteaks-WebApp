@@ -38,7 +38,7 @@ export function AvatarBadge({
         src={photoURL}
         alt={name}
         referrerPolicy="no-referrer"
-        className={`${sizeClass} rounded-full object-cover ring-2 ring-white dark:ring-[#1C1C1E] shrink-0 ${className}`}
+        className={`${sizeClass} rounded-full object-cover ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] shrink-0 ${className}`}
       />
     );
   }
@@ -46,7 +46,7 @@ export function AvatarBadge({
   return (
     <span
       title={name}
-      className={`${sizeClass} ${token.bg} ${token.text} rounded-full inline-flex items-center justify-center font-semibold tracking-tight ring-2 ring-white dark:ring-[#1C1C1E] shrink-0 select-none ${className}`}
+      className={`${sizeClass} ${token.bg} ${token.text} rounded-full inline-flex items-center justify-center font-semibold tracking-tight ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] shrink-0 select-none ${className}`}
     >
       {getInitials(name)}
     </span>
@@ -79,7 +79,7 @@ export function AvatarStack({
         <span
           className={`${
             size === 'xs' ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-xs'
-          } rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#1C1C1E] shrink-0`}
+          } rounded-full bg-[#EFECE6] dark:bg-[#2C2924] text-[#57534E] dark:text-[#D6D3CD] font-semibold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] shrink-0`}
         >
           +{extra}
         </span>
@@ -101,44 +101,44 @@ export function GroupCategoryBadge({
   > = {
     Trip: {
       icon: Plane,
-      bg: 'bg-blue-100/90 dark:bg-blue-950/70',
-      fg: 'text-blue-600 dark:text-blue-400',
+      bg: 'bg-[#EEF2F7] dark:bg-sky-950/50',
+      fg: 'text-[#3B6B9B] dark:text-sky-300',
     },
     Dining: {
       icon: Utensils,
-      bg: 'bg-emerald-100/90 dark:bg-emerald-950/70',
-      fg: 'text-emerald-600 dark:text-emerald-400',
+      bg: 'bg-[#F8EAE3] dark:bg-[#D96B52]/20',
+      fg: 'text-[#B8543B] dark:text-[#F09A84]',
     },
     Home: {
       icon: HomeIcon,
-      bg: 'bg-amber-100/90 dark:bg-amber-950/70',
-      fg: 'text-amber-600 dark:text-amber-400',
+      bg: 'bg-[#F6EFE2] dark:bg-amber-950/50',
+      fg: 'text-[#A67128] dark:text-amber-300',
     },
     Groceries: {
       icon: ShoppingCart,
-      bg: 'bg-teal-100/90 dark:bg-teal-950/70',
-      fg: 'text-teal-600 dark:text-teal-400',
+      bg: 'bg-[#E9F1EC] dark:bg-emerald-950/50',
+      fg: 'text-[#2D7A5E] dark:text-emerald-300',
     },
     Event: {
       icon: Calendar,
-      bg: 'bg-rose-100/90 dark:bg-rose-950/70',
-      fg: 'text-[#E85D4A] dark:text-rose-400',
+      bg: 'bg-[#F6E9EC] dark:bg-rose-950/50',
+      fg: 'text-[#B84A62] dark:text-rose-300',
     },
     Other: {
       icon: Tag,
-      bg: 'bg-violet-100/90 dark:bg-violet-950/70',
-      fg: 'text-violet-600 dark:text-violet-400',
+      bg: 'bg-[#F1EFEA] dark:bg-[#2C2924]',
+      fg: 'text-[#57534E] dark:text-[#D6D3CD]',
     },
   };
 
   const { icon: Icon, bg, fg } = config[category] || config.Other;
   const boxSize =
     size === 'sm'
-      ? 'w-9 h-9 rounded-xl'
+      ? 'w-9 h-9 rounded-full'
       : size === 'lg'
         ? 'w-12 h-12 rounded-2xl'
-        : 'w-10 h-10 rounded-2xl';
-  const iconSize = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
+        : 'w-10 h-10 rounded-full';
+  const iconSize = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-[18px] h-[18px]';
 
   return (
     <span className={`${boxSize} ${bg} ${fg} inline-flex items-center justify-center shrink-0`}>

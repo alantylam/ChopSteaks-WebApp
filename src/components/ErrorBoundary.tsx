@@ -38,21 +38,21 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F3FBF7] dark:bg-[#0D1311] flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-white dark:bg-[#151E1B] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg p-7 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-[#E85D4A] flex items-center justify-center mb-4">
+        <div className="min-h-screen bg-cupertino-canvas flex items-center justify-center p-6">
+          <div className="w-full max-w-md cupertino-card rounded-[28px] p-7 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#D96B52] flex items-center justify-center mb-4">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">
+            <h1 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F5F5F4] mb-2">
               Something went wrong
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 break-words">
+            <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mb-6 break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold transition-all active:scale-[0.97] cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               Reload ChopSteaks

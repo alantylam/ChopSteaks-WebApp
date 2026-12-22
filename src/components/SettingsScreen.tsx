@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Check,
   Cloud,
@@ -18,6 +19,7 @@ import { hashToColorIndex } from '../lib/math';
 import { updateUserProfile } from '../lib/firestoreService';
 import { signOutUser } from '../lib/firebase';
 import { AvatarBadge } from './AvatarBadge';
+import { APPLE_SPRING } from './MotionPrimitives';
 
 interface SettingsScreenProps {
   profile: UserProfile;
@@ -82,19 +84,19 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
   };
 
   return (
-    <div className="space-y-5 pb-32 md:pb-12">
-      <header className="pt-1">
-        <h1 className="font-display text-[28px] font-bold tracking-tight text-black dark:text-white leading-tight">
+    <div className="space-y-6 pb-28 md:pb-14">
+      <header>
+        <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
           Settings
         </h1>
-        <p className="text-[13px] text-[#6C6C70] dark:text-[#98989F] mt-0.5">
+        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1">
           Account preferences synced across your devices
         </p>
       </header>
 
       {/* Account Card */}
-      <section className="ios-card rounded-2xl p-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <section className="cupertino-card rounded-[24px] p-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           <AvatarBadge
             name={profile.displayName}
             colorIndex={hashToColorIndex(profile.uid)}
@@ -102,13 +104,13 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
             size="lg"
           />
           <div className="min-w-0">
-            <h2 className="font-display text-[16px] font-semibold text-black dark:text-white truncate">
+            <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
               {profile.displayName}
             </h2>
-            <p className="text-[13px] text-[#6C6C70] dark:text-[#98989F] truncate">
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
               {profile.email}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A8F5C] dark:text-[#30D158] mt-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2D7A5E] dark:text-emerald-400 mt-1.5">
               <Cloud className="w-3.5 h-3.5" />
               <span>Cloud sync active</span>
             </div>
@@ -116,18 +118,18 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
         </div>
       </section>
 
-      {/* Appearance Toggle Row */}
-      <section className="ios-card rounded-2xl p-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="w-9 h-9 rounded-xl bg-[#E9EDF0] dark:bg-[#2C2C2E] text-black dark:text-white flex items-center justify-center shrink-0">
-            {profile.darkMode ? <Moon className="w-[18px] h-[18px]" /> : <Sun className="w-[18px] h-[18px]" />}
+      {/* Dark Theme Toggle Card */}
+      <section className="cupertino-card rounded-[24px] p-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <span className="w-10 h-10 rounded-full bg-[#F1EFEA] dark:bg-[#2A2723] text-[#1C1917] dark:text-amber-300 flex items-center justify-center shrink-0">
+            {profile.darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
           </span>
           <div>
-            <h2 className="text-[15px] font-medium text-black dark:text-white">
+            <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
               Dark Appearance
             </h2>
-            <p className="text-[12px] text-[#6C6C70] dark:text-[#98989F]">
-              {profile.darkMode ? 'OLED dark mode enabled' : 'Clean light mode enabled'}
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
+              {profile.darkMode ? 'Warm obsidian ceramic dark mode' : 'Warm ceramic light appearance'}
             </p>
           </div>
         </div>
@@ -139,31 +141,34 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
           aria-label="Toggle Dark Theme"
           disabled={togglingTheme}
           onClick={handleToggleDarkMode}
-          className={`relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
-            profile.darkMode ? 'bg-[#30D158]' : 'bg-[#E9E9EA] dark:bg-[#39393D]'
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+            profile.darkMode ? 'bg-[#D96B52]' : 'bg-[#D6D3CD] dark:bg-[#3A3631]'
           }`}
         >
-          <span
-            className={`inline-block h-[27px] w-[27px] transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-              profile.darkMode ? 'translate-x-[22px]' : 'translate-x-[2px]'
+          <motion.span
+            layout
+            transition={APPLE_SPRING}
+            className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${
+              profile.darkMode ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
         </button>
       </section>
 
       {/* Splitting Defaults Form */}
-      <section className="space-y-2">
-        <div className="px-1">
-          <h2 className="text-[13px] font-semibold text-[#6C6C70] dark:text-[#98989F]">
-            Splitting Defaults
-          </h2>
-        </div>
+      <section className="cupertino-card rounded-[24px] p-5 sm:p-6">
+        <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4] mb-1">
+          Splitting Defaults
+        </h2>
+        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mb-5">
+          Applied automatically whenever you start a new Quick Split or Group.
+        </p>
 
-        <form onSubmit={handleSaveDefaults} className="ios-card rounded-2xl p-4 space-y-4">
+        <form onSubmit={handleSaveDefaults} className="space-y-4">
           <div>
             <label
               htmlFor="settings-bill-name"
-              className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5"
+              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
             >
               Display Name on Bills
             </label>
@@ -173,14 +178,14 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
               maxLength={60}
               value={billName}
               onChange={(e) => setBillName(e.target.value)}
-              className="w-full rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-transparent px-3.5 py-2.5 text-[15px] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A8F5C] dark:focus:ring-[#30D158]"
+              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 transition-shadow"
             />
           </div>
 
           <div>
             <label
               htmlFor="settings-currency"
-              className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5"
+              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
             >
               Default Currency
             </label>
@@ -188,7 +193,7 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
               id="settings-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-              className="w-full rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] border border-transparent px-3.5 py-2.5 text-[15px] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A8F5C] dark:focus:ring-[#30D158]"
+              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 transition-shadow"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.symbol} value={c.symbol}>
@@ -199,40 +204,36 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
           </div>
 
           <div>
-            <span className="block text-[12px] font-medium text-[#6C6C70] dark:text-[#98989F] mb-1.5">
+            <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5">
               Default Tip Preset
             </span>
-            <div className="relative p-1 rounded-xl bg-[#767680]/12 dark:bg-[#767680]/28">
-              <div className="relative grid grid-cols-5">
-                <span
-                  aria-hidden="true"
-                  className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/5 rounded-lg bg-white dark:bg-[#636366] shadow-sm"
-                  style={{
-                    transform: `translate3d(${Math.max(0, SETTINGS_TIP_PRESETS.indexOf(tipPercent)) * 100}%, 0, 0)`,
-                  }}
-                />
-                {SETTINGS_TIP_PRESETS.map((pct) => (
-                  <button
+            <div className="grid grid-cols-5 gap-2">
+              {SETTINGS_TIP_PRESETS.map((pct) => {
+                const active = tipPercent === pct;
+                return (
+                  <motion.button
                     key={pct}
                     type="button"
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => setTipPercent(pct)}
-                    className={`relative z-10 font-money py-2 rounded-lg text-[13px] font-semibold transition-colors duration-150 active:scale-95 cursor-pointer min-h-[36px] ${
-                      tipPercent === pct
-                        ? 'text-black dark:text-white'
-                        : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
+                    className={`font-money py-2.5 rounded-full text-xs font-bold border transition-colors cursor-pointer min-h-[42px] ${
+                      active
+                        ? 'bg-[#1C1917] dark:bg-[#F5F5F4] text-[#FAF9F6] dark:text-[#141311] border-[#1C1917] dark:border-[#F5F5F4] shadow-sm'
+                        : 'bg-[#FAF9F6] dark:bg-[#141311] text-[#57534E] dark:text-[#D6D3CD] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25 dark:hover:border-white/25'
                     }`}
                   >
                     {pct}%
-                  </button>
-                ))}
-              </div>
+                  </motion.button>
+                );
+              })}
             </div>
           </div>
 
-          <button
+          <motion.button
             type="submit"
+            whileTap={{ scale: 0.98 }}
             disabled={savingDefaults}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black text-[15px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-[48px]"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
           >
             {savingDefaults ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -242,19 +243,20 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
             <span>
               {savingDefaults ? 'Saving...' : savedFlag ? 'Saved to Cloud' : 'Save Defaults'}
             </span>
-          </button>
+          </motion.button>
         </form>
       </section>
 
       {/* Sign Out Button */}
-      <button
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.98 }}
         onClick={handleSignOut}
-        className="w-full ios-card inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl hover:bg-[#D70015]/[0.05] text-[#D70015] dark:text-[#FF453A] font-semibold text-[15px] transition-all active:scale-[0.98] cursor-pointer min-h-[50px]"
+        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full cupertino-card hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 hover:border-[#D96B52]/30 text-[#B8543B] dark:text-[#F09A84] font-semibold text-sm transition-colors cursor-pointer min-h-[50px]"
       >
         <LogOut className="w-4 h-4" />
         Sign Out
-      </button>
+      </motion.button>
     </div>
   );
 }

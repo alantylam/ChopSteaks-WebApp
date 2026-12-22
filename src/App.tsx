@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Home as HomeIcon,
   Loader2,
@@ -17,6 +18,7 @@ import {
   subscribeUserSplits,
   toggleSplitStatus,
 } from './lib/firestoreService';
+import { hashToColorIndex } from './lib/math';
 import type {
   AppRoute,
   ExpenseGroup,
@@ -24,6 +26,8 @@ import type {
   UserProfile,
 } from './types/chopsteaks';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AvatarBadge } from './components/AvatarBadge';
+import { APPLE_EASE, APPLE_SPRING, AppleModal } from './components/MotionPrimitives';
 import { LandingScreen } from './components/LandingScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { QuickSplitScreen } from './components/QuickSplitScreen';
@@ -175,15 +179,20 @@ function ChopSteaksApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F3FBF7] dark:bg-[#0D1311] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
+      <div className="min-h-screen bg-cupertino-canvas flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.4, ease: APPLE_EASE }}
+          className="flex flex-col items-center gap-3.5"
+        >
           <img
             src={appIcon}
             alt="ChopSteaks"
-            className="w-12 h-12 rounded-2xl shadow-md shadow-emerald-900/20 object-cover"
+            className="w-12 h-12 rounded-2xl shadow-md shadow-[#1C1917]/10 object-cover"
           />
-          <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
-        </div>
+          <Loader2 className="w-5 h-5 text-[#78716C] dark:text-[#A8A29E] animate-spin" />
+        </motion.div>
       </div>
     );
   }
@@ -194,9 +203,9 @@ function ChopSteaksApp() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-[#F3FBF7] dark:bg-[#0D1311] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600 dark:text-slate-300">
-          <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
+      <div className="min-h-screen bg-cupertino-canvas flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#78716C] dark:text-[#A8A29E]">
+          <Loader2 className="w-5 h-5 text-[#D96B52] animate-spin" />
           Syncing your ChopSteaks workspace...
         </div>
       </div>
@@ -216,8 +225,8 @@ function ChopSteaksApp() {
     { id: 'settings' as const, label: 'Settings', icon: SettingsIcon },
   ];
 
-  // Contextual FAB configuration
-  const fabConfig =
+  // Contextual quick action button configuration
+  const quickActionConfig =
     route.view === 'home'
       ? {
           label: 'New Split',
@@ -237,28 +246,227 @@ function ChopSteaksApp() {
 
   const routeKey =
     route.view === 'group-detail'
-      ? `group-detail-${route.groupId}`
+      ? `group-${route.groupId}`
       : route.view === 'quick-split'
-        ? `quick-split-${route.splitId || route.preselectedGroupId || 'new'}`
+        ? `split-${route.splitId || 'new'}`
         : route.view;
 
   return (
-    <div className="min-h-dvh bg-[#F2F2F7] dark:bg-black text-black dark:text-white flex">
-      {/* Left Sidebar (Tablet & Desktop) */}
-      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-xl sticky top-0 h-dvh p-4 z-30">
-        <button
-          type="button"
-          onClick={() => setRoute({ view: 'home' })}
-          aria-label="ChopSteaks Home"
-          className="flex items-center gap-2.5 px-2 py-1.5 mb-6 cursor-pointer active:scale-[0.98] transition-transform"
-        >
-          <img src={appIcon} alt="" className="w-8 h-8 rounded-xl object-cover shadow-sm" />
-          <span className="font-display text-base font-bold tracking-tight text-black dark:text-white">
-            ChopSteaks
-          </span>
-        </button>
+    <div className="min-h-screen bg-cupertino-canvas text-[#1C1917] dark:text-[#F5F5F4] flex flex-col">
+      {/* Cupertino Editorial Top Header */}
+      <header className="sticky top-0 z-30 border-b border-[#1C1917]/[0.06] dark:border-white/[0.07] bg-[#FAF9F6]/82 dark:bg-[#141311]/82 backdrop-blur-xl">
+        <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+          {/* Brand Lockup */}
+          <button
+            type="button"
+            onClick={() => setRoute({ view: 'home' })}
+            className="inline-flex items-center gap-2.5 group cursor-pointer focus:outline-none"
+          >
+            <img
+              src={appIcon}
+              alt=""
+              className="w-8 h-8 rounded-xl shadow-sm shadow-[#1C1917]/10 object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="font-display text-lg font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
+              ChopSteaks
+            </span>
+          </button>
 
-        <nav className="flex flex-col gap-1 w-full">
+          {/* Desktop Centered Apple Segmented Pill Nav */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
+          >
+            {navItems.map((item) => {
+              const active = activeMainTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRoute({ view: item.id })}
+                  className={`relative px-5 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                      : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="desktop-nav-pill"
+                      transition={APPLE_SPRING}
+                      className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_1px_4px_rgba(28,25,23,0.1)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-2">
+            {quickActionConfig && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={quickActionConfig.onClick}
+                title={quickActionConfig.label}
+                aria-label={quickActionConfig.label}
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:bg-[#EFECE6] dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+              </motion.button>
+            )}
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setRoute({ view: 'settings' })}
+              aria-label="Open Settings"
+              className="rounded-full p-0.5 hover:ring-2 hover:ring-[#D96B52]/40 transition-all cursor-pointer shrink-0"
+            >
+              <AvatarBadge
+                name={profile.displayName}
+                colorIndex={hashToColorIndex(profile.uid)}
+                photoURL={profile.photoURL}
+                size="sm"
+              />
+            </motion.button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Centered Editorial Content Column */}
+      <main className="flex-1 w-full flex justify-center px-4 sm:px-6 pt-6 sm:pt-9">
+        <div className="w-full max-w-[680px]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={routeKey}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: APPLE_EASE }}
+            >
+              {route.view === 'home' && (
+                <HomeScreen
+                  profile={profile}
+                  splits={splits}
+                  groups={groups}
+                  loading={dataLoading}
+                  onOpenQuickSplit={(opts) =>
+                    setRoute({
+                      view: 'quick-split',
+                      splitId: opts?.splitId,
+                      autoScan: opts?.autoScan,
+                    })
+                  }
+                  onOpenGroups={() => setRoute({ view: 'groups' })}
+                  onOpenGroupDetail={(groupId) =>
+                    setRoute({ view: 'group-detail', groupId })
+                  }
+                  onOpenCreateGroup={() => {
+                    setRoute({ view: 'groups' });
+                    setCreateGroupModalOpen(true);
+                  }}
+                  onOpenSettings={() => setRoute({ view: 'settings' })}
+                  onToggleSplitStatus={handleToggleSplitStatus}
+                  onDeleteSplit={(split) => setPendingDeleteSplit(split)}
+                />
+              )}
+
+              {route.view === 'quick-split' && (
+                <QuickSplitScreen
+                  key={route.splitId || `new_${route.preselectedGroupId || 'personal'}`}
+                  profile={profile}
+                  existingSplit={editingSplit}
+                  groups={groups}
+                  autoScan={route.autoScan}
+                  preselectedGroupId={route.preselectedGroupId}
+                  onBack={() => {
+                    if (route.preselectedGroupId) {
+                      setRoute({ view: 'group-detail', groupId: route.preselectedGroupId });
+                    } else {
+                      setRoute({ view: 'home' });
+                    }
+                  }}
+                  onSaved={(_splitId, postedGroupId) => {
+                    if (postedGroupId) {
+                      showToast('Split saved and posted to group ledger.');
+                      setRoute({ view: 'group-detail', groupId: postedGroupId });
+                    } else {
+                      showToast('Receipt split saved to cloud.');
+                      setRoute({ view: 'home' });
+                    }
+                  }}
+                  onToast={showToast}
+                />
+              )}
+
+              {route.view === 'groups' && (
+                <GroupsScreen
+                  profile={profile}
+                  groups={groups}
+                  loading={dataLoading}
+                  createModalOpen={createGroupModalOpen}
+                  onSetCreateModalOpen={setCreateGroupModalOpen}
+                  onOpenGroup={(groupId) => setRoute({ view: 'group-detail', groupId })}
+                  onToast={showToast}
+                />
+              )}
+
+              {route.view === 'group-detail' && activeGroup && (
+                <GroupDetailScreen
+                  profile={profile}
+                  group={activeGroup}
+                  addExpenseOpen={addExpenseModalOpen}
+                  onSetAddExpenseOpen={setAddExpenseModalOpen}
+                  onBack={() => setRoute({ view: 'groups' })}
+                  onScanForGroup={(groupId) =>
+                    setRoute({
+                      view: 'quick-split',
+                      autoScan: true,
+                      preselectedGroupId: groupId,
+                    })
+                  }
+                  onToast={showToast}
+                />
+              )}
+
+              {route.view === 'settings' && (
+                <SettingsScreen profile={profile} onToast={showToast} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+
+      {/* Contextual Floating Action Pill on Groups / Group Detail */}
+      <AnimatePresence>
+        {quickActionConfig && route.view !== 'home' && (
+          <motion.button
+            key={quickActionConfig.label}
+            type="button"
+            initial={{ opacity: 0, y: 16, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.92 }}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.95 }}
+            transition={APPLE_SPRING}
+            onClick={quickActionConfig.onClick}
+            className="fixed right-5 bottom-24 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display text-sm font-semibold shadow-[0_14px_32px_-10px_rgba(28,25,23,0.45)] cursor-pointer min-h-[48px]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{quickActionConfig.label}</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Frosted Bottom Pill Navigation (Mobile Only) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pb-4 pt-2 pointer-events-none pb-safe">
+        <nav
+          aria-label="Mobile Navigation"
+          className="pointer-events-auto max-w-[360px] mx-auto cupertino-glass rounded-full p-1.5 grid grid-cols-3 gap-1"
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeMainTab === item.id;
@@ -267,214 +475,85 @@ function ChopSteaksApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setRoute({ view: item.id })}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all active:scale-[0.98] cursor-pointer ${
+                className={`relative flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#0A8F5C]/10 text-[#0A8F5C] dark:bg-[#30D158]/16 dark:text-[#30D158] font-semibold'
-                    : 'text-[#6C6C70] dark:text-[#98989F] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-black dark:hover:text-white'
+                    ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                    : 'text-[#78716C] dark:text-[#A8A29E]'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" />
-                <span>{item.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    transition={APPLE_SPRING}
+                    className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_2px_8px_rgba(28,25,23,0.1)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                  />
+                )}
+                <Icon className="w-4 h-4 relative z-10 shrink-0" />
+                <span className="relative z-10">{item.label}</span>
               </button>
             );
           })}
         </nav>
-      </aside>
-
-      {/* Main Centered Content Column (max-w-[720px]) */}
-      <main className="flex-1 min-w-0 flex justify-center px-4 sm:px-6 pt-5 sm:pt-8">
-        <div key={routeKey} className="w-full max-w-[720px] animate-screen-enter">
-          {route.view === 'home' && (
-            <HomeScreen
-              profile={profile}
-              splits={splits}
-              groups={groups}
-              loading={dataLoading}
-              onOpenQuickSplit={(opts) =>
-                setRoute({
-                  view: 'quick-split',
-                  splitId: opts?.splitId,
-                  autoScan: opts?.autoScan,
-                })
-              }
-              onOpenGroups={() => setRoute({ view: 'groups' })}
-              onOpenGroupDetail={(groupId) =>
-                setRoute({ view: 'group-detail', groupId })
-              }
-              onOpenCreateGroup={() => {
-                setRoute({ view: 'groups' });
-                setCreateGroupModalOpen(true);
-              }}
-              onOpenSettings={() => setRoute({ view: 'settings' })}
-              onToggleSplitStatus={handleToggleSplitStatus}
-              onDeleteSplit={(split) => setPendingDeleteSplit(split)}
-            />
-          )}
-
-          {route.view === 'quick-split' && (
-            <QuickSplitScreen
-              key={route.splitId || `new_${route.preselectedGroupId || 'personal'}`}
-              profile={profile}
-              existingSplit={editingSplit}
-              groups={groups}
-              autoScan={route.autoScan}
-              preselectedGroupId={route.preselectedGroupId}
-              onBack={() => {
-                if (route.preselectedGroupId) {
-                  setRoute({ view: 'group-detail', groupId: route.preselectedGroupId });
-                } else {
-                  setRoute({ view: 'home' });
-                }
-              }}
-              onSaved={(_splitId, postedGroupId) => {
-                if (postedGroupId) {
-                  showToast('Split saved and posted to group ledger.');
-                  setRoute({ view: 'group-detail', groupId: postedGroupId });
-                } else {
-                  showToast('Receipt split saved to cloud.');
-                  setRoute({ view: 'home' });
-                }
-              }}
-              onToast={showToast}
-            />
-          )}
-
-          {route.view === 'groups' && (
-            <GroupsScreen
-              profile={profile}
-              groups={groups}
-              loading={dataLoading}
-              createModalOpen={createGroupModalOpen}
-              onSetCreateModalOpen={setCreateGroupModalOpen}
-              onOpenGroup={(groupId) => setRoute({ view: 'group-detail', groupId })}
-              onToast={showToast}
-            />
-          )}
-
-          {route.view === 'group-detail' && activeGroup && (
-            <GroupDetailScreen
-              profile={profile}
-              group={activeGroup}
-              addExpenseOpen={addExpenseModalOpen}
-              onSetAddExpenseOpen={setAddExpenseModalOpen}
-              onBack={() => setRoute({ view: 'groups' })}
-              onScanForGroup={(groupId) =>
-                setRoute({
-                  view: 'quick-split',
-                  autoScan: true,
-                  preselectedGroupId: groupId,
-                })
-              }
-              onToast={showToast}
-            />
-          )}
-
-          {route.view === 'settings' && (
-            <SettingsScreen profile={profile} onToast={showToast} />
-          )}
-        </div>
-      </main>
-
-      {/* Contextual Floating Action Button */}
-      {fabConfig && (
-        <button
-          type="button"
-          onClick={fabConfig.onClick}
-          className="fixed right-4 bottom-24 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3 rounded-full bg-[#0A8F5C] hover:bg-[#087A4E] dark:bg-[#30D158] dark:hover:bg-[#28BC4D] text-white dark:text-black font-display text-sm font-semibold shadow-[0_10px_28px_-8px_rgba(10,143,92,0.5)] dark:shadow-[0_10px_28px_-8px_rgba(48,209,88,0.45)] transition-all active:scale-95 cursor-pointer min-h-[48px]"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>{fabConfig.label}</span>
-        </button>
-      )}
-
-      {/* Floating Frosted Bottom Navigation Pill (Mobile Browser Friendly) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pt-2 pb-safe pointer-events-none">
-        <nav
-          aria-label="Primary Navigation"
-          className="pointer-events-auto ios-glass max-w-sm mx-auto rounded-full border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.55)] p-1.5"
-        >
-          <div className="relative grid grid-cols-3">
-            {/* Sliding active pill indicator */}
-            <span
-              aria-hidden="true"
-              className="ios-pill-slide pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-full bg-[#0A8F5C]/12 dark:bg-[#30D158]/18"
-              style={{
-                transform: `translate3d(${Math.max(0, navItems.findIndex((i) => i.id === activeMainTab)) * 100}%, 0, 0)`,
-              }}
-            />
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeMainTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setRoute({ view: item.id })}
-                  className={`relative z-10 flex flex-col items-center justify-center gap-0.5 py-2 rounded-full transition-colors duration-200 active:scale-95 cursor-pointer ${
-                    active
-                      ? 'text-[#0A8F5C] dark:text-[#30D158]'
-                      : 'text-[#6C6C70] dark:text-[#98989F] hover:text-black dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="text-[10px] font-semibold leading-tight">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
       </div>
 
       {/* Delete Split Confirmation Modal */}
-      {pendingDeleteSplit && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-fade"
-          onClick={() => setPendingDeleteSplit(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm ios-card rounded-2xl shadow-2xl p-6"
-          >
-            <h2 className="font-display text-lg font-bold text-black dark:text-white">
+      <AppleModal
+        open={Boolean(pendingDeleteSplit)}
+        onClose={() => setPendingDeleteSplit(null)}
+        maxWidthClass="sm:max-w-sm"
+      >
+        {pendingDeleteSplit && (
+          <>
+            <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
               Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
             </h2>
-            <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
+            <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
               This permanently removes this receipt split from your history.
             </p>
             <div className="grid grid-cols-2 gap-2.5 mt-6">
               <button
                 type="button"
                 onClick={() => setPendingDeleteSplit(null)}
-                className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
+                className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeleteSplit}
-                className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
+                className="py-2.5 rounded-full bg-[#D96B52] hover:bg-[#C65A42] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppleModal>
 
-      {/* Non-blocking Toast Feedback */}
-      {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1C1C1E]/95 dark:bg-white/95 backdrop-blur-md text-white dark:text-black text-xs font-semibold shadow-xl max-w-[90vw] truncate animate-toast-pop">
-          {toast}
-        </div>
-      )}
+      {/* Dynamic Island-style Toast Feedback */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -14, scale: 0.94 }}
+            transition={APPLE_SPRING}
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1C1917] dark:bg-[#F5F5F4] text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-xl shadow-black/20 max-w-[90vw] truncate"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <ChopSteaksApp />
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <ChopSteaksApp />
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }
