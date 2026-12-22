@@ -30,7 +30,6 @@ import { QuickSplitScreen } from './components/QuickSplitScreen';
 import { GroupsScreen } from './components/GroupsScreen';
 import { GroupDetailScreen } from './components/GroupDetailScreen';
 import { SettingsScreen } from './components/SettingsScreen';
-import { SwipeableSheet } from './components/SwipeableSheet';
 
 function ChopSteaksApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -426,36 +425,40 @@ function ChopSteaksApp() {
         </nav>
       </div>
 
-      {/* Delete Split Confirmation Sheet / Modal */}
+      {/* Delete Split Confirmation Modal */}
       {pendingDeleteSplit && (
-        <SwipeableSheet
-          onClose={() => setPendingDeleteSplit(null)}
-          className="px-6 pb-6 pt-3 sm:pt-6"
-          ariaLabel={`Delete ${pendingDeleteSplit.title}`}
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-fade"
+          onClick={() => setPendingDeleteSplit(null)}
         >
-          <h2 className="font-display text-lg font-bold text-black dark:text-white">
-            Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
-          </h2>
-          <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
-            This permanently removes this receipt split from your history.
-          </p>
-          <div className="grid grid-cols-2 gap-2.5 mt-6">
-            <button
-              type="button"
-              onClick={() => setPendingDeleteSplit(null)}
-              className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmDeleteSplit}
-              className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
-            >
-              Delete
-            </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm ios-card rounded-2xl shadow-2xl p-6"
+          >
+            <h2 className="font-display text-lg font-bold text-black dark:text-white">
+              Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
+            </h2>
+            <p className="text-sm text-[#6C6C70] dark:text-[#98989F] mt-1.5 leading-relaxed">
+              This permanently removes this receipt split from your history.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 mt-6">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteSplit(null)}
+                className="py-3 rounded-2xl bg-[#E9EDF0] hover:bg-[#DFE4E8] dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] text-sm font-semibold text-black dark:text-white transition-all active:scale-[0.98] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteSplit}
+                className="py-3 rounded-2xl bg-[#D70015] hover:bg-[#B80012] dark:bg-[#FF453A] dark:hover:bg-[#FF5B52] text-white text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
           </div>
-        </SwipeableSheet>
+        </div>
       )}
 
       {/* Non-blocking Toast Feedback */}

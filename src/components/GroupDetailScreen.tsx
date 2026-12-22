@@ -40,7 +40,6 @@ import {
   subscribeGroupExpenses,
 } from '../lib/firestoreService';
 import { AvatarBadge, AvatarStack, GroupCategoryBadge } from './AvatarBadge';
-import { SwipeableSheet } from './SwipeableSheet';
 
 interface GroupDetailScreenProps {
   profile: UserProfile;
@@ -773,12 +772,14 @@ export function GroupDetailScreen({
 
       {/* Add Manual Member Modal */}
       {addMemberOpen && (
-        <SwipeableSheet
-          onClose={() => !addingMember && setAddMemberOpen(false)}
-          maxWidthClass="sm:max-w-sm"
-          className="px-6 pb-6 pt-3 sm:pt-6"
-          ariaLabel="Add Manual Member"
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-fade"
+          onClick={() => !addingMember && setAddMemberOpen(false)}
         >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Add Manual Member
@@ -809,17 +810,20 @@ export function GroupDetailScreen({
                 {addingMember ? 'Adding...' : 'Add to Group'}
               </button>
             </form>
-        </SwipeableSheet>
+          </div>
+        </div>
       )}
 
       {/* Leave / Delete Confirmation Modal */}
       {confirmAction && (
-        <SwipeableSheet
-          onClose={() => !actionBusy && setConfirmAction(null)}
-          maxWidthClass="sm:max-w-sm"
-          className="px-6 pb-6 pt-3 sm:pt-6"
-          ariaLabel={confirmAction === 'delete' || isLastSyncedMember ? `Delete ${group.name}` : `Leave ${group.name}`}
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-fade"
+          onClick={() => !actionBusy && setConfirmAction(null)}
         >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white dark:bg-[#1C1C1E] rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6"
+          >
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
               {confirmAction === 'delete' || isLastSyncedMember
                 ? `Delete "${group.name}"?`
@@ -856,17 +860,20 @@ export function GroupDetailScreen({
                     : 'Leave'}
               </button>
             </div>
-        </SwipeableSheet>
+          </div>
+        </div>
       )}
 
       {/* Add Expense Modal (Equal / Exact / Percent) */}
       {addExpenseOpen && (
-        <SwipeableSheet
-          onClose={() => !submittingExpense && onSetAddExpenseOpen(false)}
-          maxWidthClass="sm:max-w-lg"
-          className="px-6 pb-6 pt-3 sm:pt-6 max-h-[92vh] overflow-y-auto"
-          ariaLabel="Add Group Expense"
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-fade"
+          onClick={() => !submittingExpense && onSetAddExpenseOpen(false)}
         >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg bg-white dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border border-black/[0.08] dark:border-white/[0.10] shadow-2xl p-6 max-h-[92vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Add Group Expense
@@ -1130,7 +1137,8 @@ export function GroupDetailScreen({
                 {submittingExpense ? 'Saving Expense...' : 'Save Expense'}
               </button>
             </form>
-        </SwipeableSheet>
+          </div>
+        </div>
       )}
     </div>
   );
