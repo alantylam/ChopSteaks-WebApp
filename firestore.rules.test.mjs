@@ -408,6 +408,47 @@ describe('Happy-path CRUD operations', () => {
     await assertSucceeds(deleteDoc(refWithFees));
   });
 
+  it('allows valid settledParticipantIds on split create/update and denies invalid payloads', async () => {
+    const dbA = verifiedDb('userA');
+    const ref = doc(dbA, 'splits', 's_settled_ids');
+
+    await assertSucceeds(
+      setDoc(
+        ref,
+        makeSplit('userA', {
+          settledParticipantIds: ['p2'],
+        }),
+      ),
+    );
+
+    // Owner Action A update: status + settledParticipantIds + updatedAt
+    await assertSucceeds(
+      updateDoc(ref, {
+        status: 'settled',
+        settledParticipantIds: ['p2', 'p3'],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-list denied
+    await assertFails(
+      updateDoc(ref, {
+        settledParticipantIds: 'p2',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Over 20 entries denied
+    await assertFails(
+      updateDoc(ref, {
+        settledParticipantIds: Array.from({ length: 21 }, (_, i) => `p${i}`),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    await assertSucceeds(deleteDoc(ref));
+  });
+
   it('allows atomic group + inviteCode creation, lookup, join, rename, leave, and delete', async () => {
     const dbA = verifiedDb('userA');
     const dbB = verifiedDb('userB');

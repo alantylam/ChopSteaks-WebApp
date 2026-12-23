@@ -648,3 +648,111 @@ export function isCurrentUserParticipant(
   return false;
 }
 
+export function sanitizeSettledParticipantIds(
+  settledIds: ReadonlyArray<string> | undefined,
+  participants: ReadonlyArray<Pick<SplitParticipant, 'id'>>,
+  paidById: string,
+): string[] {
+  if (!Array.isArray(settledIds) || settledIds.length === 0) return [];
+  const validParticipantIds = new Set(participants.map((p) => p.id));
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const id of settledIds) {
+    if (typeof id !== 'string') continue;
+    if (!id || id === paidById || !validParticipantIds.has(id) || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    result.push(id);
+    if (result.length >= 20) break;
+  }
+  return result;
+}
+
+export function computeSplitSettlementSummary(params: {
+  participants: ReadonlyArray<Pick<SplitParticipant, 'id'>>;
+  paidById: string;
+  status: 'open' | 'settled';
+  settledParticipantIds?: ReadonlyArray<string>;
+  calc: Pick<SplitCalculationResult, 'perPerson'>;
+}): {
+  owingIds: string[];
+  settledIds: string[];
+  settledSet: Set<string>;
+  owingCount: number;
+  settledCount: number;
+  settledCents: number;
+  remainingCents: number;
+  allSettled: boolean;
+} {
+  const { participants, paidById, status, settledParticipantIds, calc } = params;
+  const owingRows = calc.perPerson.filter((r) => !r.isPayer && r.totalCents > 0);
+  const owingIds = owingRows.map((r) => r.participant.id);
+  const owingSet = new Set(owingIds);
+
+  const sanitized = sanitizeSettledParticipantIds(settledParticipantIds, participants, paidById);
+  const settledIds = sanitized.filter((id) => owingSet.has(id));
+  const settledSet = new Set(settledIds);
+
+  let settledCents = 0;
+  let remainingCents = 0;
+  for (const row of owingRows) {
+    if (settledSet.has(row.participant.id)) {
+      settledCents += row.totalCents;
+    } else {
+      remainingCents += row.totalCents;
+    }
+  }
+
+  const owingCount = owingIds.length;
+  const settledCount = settledIds.length;
+  const allSettled = owingCount > 0 ? settledCount === owingCount : status === 'settled';
+
+  return {
+    owingIds,
+    settledIds,
+    settledSet,
+    owingCount,
+    settledCount,
+    settledCents,
+    remainingCents,
+    allSettled,
+  };
+}
+
+export function toggleParticipantSettlement(params: {
+  participantId: string;
+  currentSettledIds: ReadonlyArray<string>;
+  owingIds: ReadonlyArray<string>;
+  paidById: string;
+}): { settledParticipantIds: string[]; status: 'open' | 'settled' } {
+  const { participantId, currentSettledIds, owingIds, paidById } = params;
+  const owingSet = new Set(owingIds);
+  const normalizedCurrent: string[] = [];
+  const nextSet = new Set<string>();
+  for (const id of currentSettledIds) {
+    if (id !== paidById && owingSet.has(id) && !nextSet.has(id)) {
+      nextSet.add(id);
+      normalizedCurrent.push(id);
+    }
+  }
+
+  if (participantId === paidById || !owingSet.has(participantId)) {
+    const status =
+      owingIds.length > 0 && owingIds.every((id) => nextSet.has(id)) ? 'settled' : 'open';
+    return { settledParticipantIds: normalizedCurrent, status };
+  }
+
+  let nextList: string[];
+  if (nextSet.has(participantId)) {
+    nextSet.delete(participantId);
+    nextList = normalizedCurrent.filter((id) => id !== participantId);
+  } else {
+    nextSet.add(participantId);
+    nextList = [...normalizedCurrent, participantId];
+  }
+
+  const status =
+    owingIds.length > 0 && owingIds.every((id) => nextSet.has(id)) ? 'settled' : 'open';
+  return { settledParticipantIds: nextList, status };
+}

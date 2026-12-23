@@ -13,6 +13,8 @@ import type {
   UserProfile,
 } from '../types/chopsteaks';
 import {
+  computeSplitBreakdown,
+  computeSplitSettlementSummary,
   formatCents,
   formatRelativeTime,
   getFirstName,
@@ -226,6 +228,28 @@ export function HomeScreen({
             {splits.map((split, index) => {
               const isSettled = split.status === 'settled';
               const isGroupSplit = Boolean(split.groupId?.trim());
+              const settlementProgressLabel = (() => {
+                if (isGroupSplit || isSettled) return '';
+                const splitCalc = computeSplitBreakdown({
+                  participants: split.participants,
+                  items: split.items,
+                  taxCents: split.taxCents,
+                  tipCents: split.tipCents,
+                  feesCents: split.feesCents ?? 0,
+                  paidById: split.paidById,
+                });
+                const summary = computeSplitSettlementSummary({
+                  participants: split.participants,
+                  paidById: split.paidById,
+                  status: split.status,
+                  settledParticipantIds: split.settledParticipantIds,
+                  calc: splitCalc,
+                });
+                if (summary.settledCount > 0 && summary.settledCount < summary.owingCount) {
+                  return ` · ${summary.settledCount}/${summary.owingCount} paid`;
+                }
+                return '';
+              })();
               return (
                 <motion.div
                   key={split.id}
@@ -280,6 +304,7 @@ export function HomeScreen({
                         <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
                           {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
                           {formatRelativeTime(split.updatedAtMs)}
+                          {settlementProgressLabel}
                         </p>
                       </div>
                     </div>

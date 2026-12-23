@@ -130,7 +130,10 @@ describe('QuickSplitScreen tip controls', () => {
   });
 
   it('leaves custom tip input empty when existing split uses a preset percentage', () => {
-    const html = renderQuickSplit({ existingSplit: makeSplit({ tipPercent: 12 }) });
+    const html = renderQuickSplit({
+      existingSplit: makeSplit({ tipPercent: 12 }),
+      initialViewMode: 'edit',
+    });
     const customInput = getInputTagByAriaLabel(html, 'Custom tip percentage');
     assert.ok(customInput.includes('value=""'));
     assert.ok(html.includes('Tip ($) · 12%'));
@@ -139,6 +142,7 @@ describe('QuickSplitScreen tip controls', () => {
   it('preserves manual dollar tip mode when existing split has tipPercent -1', () => {
     const html = renderQuickSplit({
       existingSplit: makeSplit({ tipPercent: -1, tipCents: 750 }),
+      initialViewMode: 'edit',
     });
     const customInput = getInputTagByAriaLabel(html, 'Custom tip percentage');
     assert.ok(customInput.includes('value=""'));

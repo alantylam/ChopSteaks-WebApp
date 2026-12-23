@@ -174,26 +174,59 @@ export async function updateUserProfile(
 // ============================================================================
 // Receipt Splits (/splits/{splitId})
 // ============================================================================
+function sanitizeSettledIds(
+  raw: unknown,
+  paidById: string,
+  validIds?: Set<string>,
+): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const id = item.slice(0, 64);
+    if (!id || id === paidById || seen.has(id)) continue;
+    if (validIds && !validIds.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 function mapSplitDoc(
   id: string,
   data: Record<string, unknown>,
   fallbackOwnerUid = '',
 ): ReceiptSplit {
+  const status: 'open' | 'settled' = data.status === 'settled' ? 'settled' : 'open';
+  const participants = Array.isArray(data.participants)
+    ? (data.participants as SplitParticipant[])
+    : [];
+  const paidById = String(data.paidById || '');
+  const settledParticipantIds = Array.isArray(data.settledParticipantIds)
+    ? sanitizeSettledIds(data.settledParticipantIds, paidById)
+    : status === 'settled'
+      ? sanitizeSettledIds(
+          participants.filter((p) => p.id !== paidById).map((p) => p.id),
+          paidById,
+        )
+      : [];
+
   return {
     id,
     ownerUid: String(data.ownerUid || fallbackOwnerUid),
     title: String(data.title || 'Untitled Split'),
     currency: (data.currency as CurrencySymbol) || '$',
-    status: data.status === 'settled' ? 'settled' : 'open',
-    participants: Array.isArray(data.participants)
-      ? (data.participants as SplitParticipant[])
-      : [],
+    status,
+    settledParticipantIds,
+    participants,
     items: Array.isArray(data.items) ? (data.items as ReceiptItem[]) : [],
     taxCents: Math.round(Number(data.taxCents || 0)),
     tipCents: Math.round(Number(data.tipCents || 0)),
     feesCents: Math.round(Number(data.feesCents || 0)),
     tipPercent: normalizeTipPercent(Number(data.tipPercent ?? -1), { allowManual: true }),
-    paidById: String(data.paidById || ''),
+    paidById,
     totalCents: Math.round(Number(data.totalCents || 0)),
     groupId: String(data.groupId || ''),
     createdAtMs: tsToMs(data.createdAt),
@@ -243,6 +276,7 @@ export async function saveReceiptSplit(params: {
   title: string;
   currency: CurrencySymbol;
   status: 'open' | 'settled';
+  settledParticipantIds?: string[];
   participants: SplitParticipant[];
   items: ReceiptItem[];
   taxCents: number;
@@ -277,10 +311,18 @@ export async function saveReceiptSplit(params: {
     cleanParticipants[0]?.id ||
     'me';
 
+  const validParticipantIds = new Set(cleanParticipants.map((p) => p.id));
+  const cleanSettledParticipantIds = sanitizeSettledIds(
+    params.settledParticipantIds,
+    safePaidById,
+    validParticipantIds,
+  );
+
   const basePayload = {
     title: safeTitle,
     currency: params.currency,
     status: params.status,
+    settledParticipantIds: cleanSettledParticipantIds,
     participants: cleanParticipants,
     items: cleanItems,
     taxCents: Math.max(0, Math.min(100_000_000, Math.round(params.taxCents))),
@@ -313,13 +355,39 @@ export async function saveReceiptSplit(params: {
   }
 }
 
-export async function toggleSplitStatus(splitId: string, nextStatus: 'open' | 'settled') {
+export async function updateSplitSettlement(
+  splitId: string,
+  settledParticipantIds: string[],
+  status: 'open' | 'settled',
+) {
   const path = `splits/${splitId}`;
+  const cleanIds = sanitizeSettledIds(settledParticipantIds, '');
   try {
     await updateDoc(doc(db, 'splits', splitId), {
-      status: nextStatus,
+      settledParticipantIds: cleanIds,
+      status,
       updatedAt: serverTimestamp(),
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleSplitStatus(
+  splitId: string,
+  nextStatus: 'open' | 'settled',
+  settledParticipantIds?: string[],
+) {
+  const path = `splits/${splitId}`;
+  const payload: Record<string, unknown> = {
+    status: nextStatus,
+    updatedAt: serverTimestamp(),
+  };
+  if (settledParticipantIds !== undefined) {
+    payload.settledParticipantIds = sanitizeSettledIds(settledParticipantIds, '');
+  }
+  try {
+    await updateDoc(doc(db, 'splits', splitId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

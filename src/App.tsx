@@ -17,7 +17,7 @@ import {
   subscribeUserGroups,
   subscribeUserProfile,
   subscribeUserSplits,
-  toggleSplitStatus,
+  updateSplitSettlement,
 } from './lib/firestoreService';
 import { hashToColorIndex } from './lib/math';
 import {
@@ -223,8 +223,12 @@ function ChopSteaksApp() {
   const handleToggleSplitStatus = async (split: ReceiptSplit) => {
     if (split.groupId?.trim()) return;
     const nextStatus = split.status === 'open' ? 'settled' : 'open';
+    const nextSettledIds =
+      nextStatus === 'settled'
+        ? split.participants.filter((p) => p.id !== split.paidById).map((p) => p.id)
+        : [];
     try {
-      await toggleSplitStatus(split.id, nextStatus);
+      await updateSplitSettlement(split.id, nextSettledIds, nextStatus);
       showToast(
         nextStatus === 'settled'
           ? `Marked "${split.title}" as settled.`
