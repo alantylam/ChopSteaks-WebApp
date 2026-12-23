@@ -10,6 +10,7 @@ import {
   computeGroupBalances,
   computePercentAllocation,
   computeSplitBreakdown,
+  deriveQuickExpenseEditState,
   formatCents,
   formatGroupSettleUpText,
   formatRelativeTime,
@@ -391,6 +392,44 @@ test('computeExactAllocation and computePercentAllocation compute sums and remai
   assert.deepEqual(zeroPct.map, { m1: 0, m2: 0, m3: 0 });
   assert.equal(zeroPct.pctSum, 0);
   assert.equal(zeroPct.remainingPct, 100);
+});
+
+test('deriveQuickExpenseEditState hydrates equal, exact, percent, and itemized fallback modes', () => {
+  const members = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+
+  const equalState = deriveQuickExpenseEditState(
+    { amountCents: 3000, splitMode: 'equal', shares: { m1: 1500, m2: 1500 } },
+    members,
+  );
+  assert.equal(equalState.splitMode, 'equal');
+  assert.deepEqual(equalState.includedIds, ['m1', 'm2']);
+  assert.deepEqual(equalState.exactInputs, { m1: '15.00', m2: '15.00', m3: '' });
+  assert.deepEqual(equalState.percentInputs, { m1: '50.0', m2: '50.0', m3: '0' });
+
+  const percentState = deriveQuickExpenseEditState(
+    { amountCents: 1000, splitMode: 'percent', shares: { m1: 334, m2: 333, m3: 333 } },
+    members,
+  );
+  assert.equal(percentState.splitMode, 'percent');
+  const pctTotal = Object.values(percentState.percentInputs).reduce(
+    (sum, v) => sum + Number(v),
+    0,
+  );
+  assert.equal(pctTotal.toFixed(1), '100.0');
+
+  const itemizedFallback = deriveQuickExpenseEditState(
+    { amountCents: 2500, splitMode: 'itemized', shares: { m1: 1000, m3: 1500 } },
+    members,
+  );
+  assert.equal(itemizedFallback.splitMode, 'exact');
+  assert.deepEqual(itemizedFallback.includedIds, ['m1', 'm3']);
+  assert.deepEqual(itemizedFallback.exactInputs, { m1: '10.00', m2: '', m3: '15.00' });
+
+  const emptySharesFallback = deriveQuickExpenseEditState(
+    { amountCents: 0, splitMode: 'equal', shares: {} },
+    members,
+  );
+  assert.deepEqual(emptySharesFallback.includedIds, ['m1', 'm2', 'm3']);
 });
 
 test('buildItemizedGroupShares maps linked members and assigns unassigned remainder to payer', () => {

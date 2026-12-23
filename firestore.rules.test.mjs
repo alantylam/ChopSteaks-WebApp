@@ -269,14 +269,48 @@ describe('Dirty Dozen adversarial payloads (security_spec.md)', () => {
     );
   });
 
-  it('11. denies mutating an immutable group expense entry', async () => {
+  it('11. denies mutating settlement entries or immutable fields on group expenses', async () => {
     await seedGroupWithInvite('g1', 'userA', INVITE_CODE);
     await seedExpense('g1', 'e1', 'userA');
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), 'groups', 'g1', 'expenses', 's1'),
+        makeExpense('g1', 'userA', {
+          description: 'Settlement',
+          isSettlement: true,
+          splitMode: 'settlement',
+          createdAt: Timestamp.now(),
+        }),
+      );
+    });
 
+    const dbA = verifiedDb('userA');
+    // Cannot mutate a settlement entry
     await assertFails(
-      updateDoc(doc(verifiedDb('userA'), 'groups', 'g1', 'expenses', 'e1'), {
-        description: 'Tampered amount',
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 's1'), {
+        description: 'Tampered settlement',
         amountCents: 1,
+      }),
+    );
+    // Cannot mutate immutable fields on a regular expense
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 'e1'), {
+        createdByUid: 'userB',
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 'e1'), {
+        linkedSplitId: 'spl_hijacked',
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 'e1'), {
+        isSettlement: true,
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 'e1'), {
+        createdAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')),
       }),
     );
   });
@@ -650,6 +684,95 @@ describe('Additional firestore.rules coverage', () => {
     await assertFails(
       updateDoc(doc(dbC, 'splits', 'sg3'), {
         groupId: 'g1',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('allows group members to update non-settlement expenses and denies non-members', async () => {
+    await seedTwoMemberGroup();
+    await seedExpense('g1', 'e_edit', 'userA');
+
+    const dbA = verifiedDb('userA');
+    const dbB = verifiedDb('userB');
+    const dbC = verifiedDb('userC');
+
+    // Creator can update editable fields
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'groups', 'g1', 'expenses', 'e_edit'), {
+        description: 'Updated by creator',
+        amountCents: 3500,
+        paidByMemberId: 'm_userB',
+        splitMode: 'exact',
+        shares: { m_userA: 1500, m_userB: 2000 },
+      }),
+    );
+
+    // Another group member can also edit the expense
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'groups', 'g1', 'expenses', 'e_edit'), {
+        description: 'Updated by member B',
+        amountCents: 4000,
+        shares: { m_userA: 2000, m_userB: 2000 },
+      }),
+    );
+
+    // Non-member is denied
+    await assertFails(
+      updateDoc(doc(dbC, 'groups', 'g1', 'expenses', 'e_edit'), {
+        description: 'Intruder edit',
+      }),
+    );
+  });
+
+  it('allows group members to get and update group-linked splits while protecting ownerUid, groupId, delete, and personal splits', async () => {
+    await seedTwoMemberGroup();
+    const dbA = verifiedDb('userA');
+    const dbB = verifiedDb('userB');
+    const dbC = verifiedDb('userC');
+
+    await assertSucceeds(setDoc(doc(dbA, 'splits', 'sg_shared'), makeSplit('userA', { groupId: 'g1' })));
+    await assertSucceeds(setDoc(doc(dbA, 'splits', 'sg_personal'), makeSplit('userA', { groupId: '' })));
+
+    // Group member B can get and edit group-linked split
+    await assertSucceeds(getDoc(doc(dbB, 'splits', 'sg_shared')));
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'splits', 'sg_shared'), {
+        title: 'Edited by B',
+        totalCents: 3200,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Group member B cannot change ownerUid or groupId or delete A's split
+    await assertFails(
+      updateDoc(doc(dbB, 'splits', 'sg_shared'), {
+        ownerUid: 'userB',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(dbB, 'splits', 'sg_shared'), {
+        groupId: '',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(dbB, 'splits', 'sg_shared')));
+
+    // Group member B still cannot read or edit A's personal split
+    await assertFails(getDoc(doc(dbB, 'splits', 'sg_personal')));
+    await assertFails(
+      updateDoc(doc(dbB, 'splits', 'sg_personal'), {
+        title: 'Snooped',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-member C cannot read or edit group-linked split
+    await assertFails(getDoc(doc(dbC, 'splits', 'sg_shared')));
+    await assertFails(
+      updateDoc(doc(dbC, 'splits', 'sg_shared'), {
+        title: 'Intruder',
         updatedAt: serverTimestamp(),
       }),
     );

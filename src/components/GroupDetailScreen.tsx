@@ -6,6 +6,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Loader2,
   LogOut,
@@ -48,6 +50,7 @@ interface GroupDetailScreenProps {
   group: ExpenseGroup;
   onBack: () => void;
   onScanForGroup: (groupId: string) => void;
+  onEditExpense: (groupId: string, expense: GroupExpense) => void | Promise<void>;
   onOpenSettings?: () => void;
   onToast: (message: string) => void;
 }
@@ -81,6 +84,7 @@ export function GroupDetailScreen({
   group,
   onBack,
   onScanForGroup,
+  onEditExpense,
   onOpenSettings,
   onToast,
 }: GroupDetailScreenProps) {
@@ -92,6 +96,18 @@ export function GroupDetailScreen({
   const [loadingExpenses, setLoadingExpenses] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedEmailKey, setCopiedEmailKey] = useState<string | null>(null);
+  const [openingExpenseId, setOpeningExpenseId] = useState<string | null>(null);
+  const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+
+  const handleOpenExpense = async (exp: GroupExpense) => {
+    if (exp.isSettlement || openingExpenseId) return;
+    setOpeningExpenseId(exp.id);
+    try {
+      await onEditExpense(group.id, exp);
+    } finally {
+      setOpeningExpenseId(null);
+    }
+  };
 
   const handleSelectTab = (nextTab: GroupTab) => {
     if (nextTab === activeTab) return;
@@ -554,13 +570,29 @@ export function GroupDetailScreen({
                   expenses.map((exp) => {
                     const payer = memberById.get(exp.paidByMemberId);
                     const splitCount = Object.keys(exp.shares || {}).length;
+                    const isOpening = openingExpenseId === exp.id;
+                    const canEdit = !exp.isSettlement;
                     return (
                       <div
                         key={exp.id}
+                        role={canEdit ? 'button' : undefined}
+                        tabIndex={canEdit ? 0 : undefined}
+                        aria-label={canEdit ? `Edit ${exp.description}` : undefined}
+                        onClick={canEdit ? () => void handleOpenExpense(exp) : undefined}
+                        onKeyDown={
+                          canEdit
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  void handleOpenExpense(exp);
+                                }
+                              }
+                            : undefined
+                        }
                         className={`rounded-[22px] p-4 flex items-center justify-between gap-3 transition-colors ${
                           exp.isSettlement
                             ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border border-[#2D7A5E]/20 dark:border-emerald-800/50'
-                            : 'cupertino-card'
+                            : 'cupertino-card cursor-pointer hover:border-[#1C1917]/15 dark:hover:border-white/15'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -595,7 +627,7 @@ export function GroupDetailScreen({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span
                             className={`font-money text-sm sm:text-base font-bold ${
                               exp.isSettlement
@@ -605,10 +637,25 @@ export function GroupDetailScreen({
                           >
                             {formatCents(exp.amountCents, group.currency)}
                           </span>
+                          {canEdit && (
+                            <span
+                              className="w-6 h-6 inline-flex items-center justify-center text-[#A8A29E]"
+                              aria-hidden="true"
+                            >
+                              {isOpening ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4" />
+                              )}
+                            </span>
+                          )}
                           <button
                             type="button"
                             aria-label={`Delete ${exp.description}`}
-                            onClick={() => handleDeleteExpense(exp)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteExpense(exp);
+                            }}
                             className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -630,96 +677,197 @@ export function GroupDetailScreen({
                   const memberEmail = member.eTransferEmail?.trim() || '';
                   const balCopyKey = `bal-${member.id}`;
                   const isBalCopied = copiedEmailKey === balCopyKey;
+                  const memberExpenses = expenses.filter(
+                    (e) =>
+                      !e.isSettlement &&
+                      (e.paidByMemberId === member.id || (e.shares?.[member.id] ?? 0) > 0),
+                  );
+                  const canExpand = memberExpenses.length > 0;
+                  const isExpanded = expandedMemberId === member.id && canExpand;
                   return (
                     <div
                       key={member.id}
-                      className="cupertino-card rounded-[22px] p-4 flex items-center justify-between gap-3"
+                      className={`cupertino-card rounded-[22px] p-4 transition-colors ${
+                        canExpand ? 'hover:border-[#1C1917]/15 dark:hover:border-white/15' : ''
+                      }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <AvatarBadge
-                          name={member.name}
-                          colorIndex={member.colorIndex}
-                          size="md"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                              {member.name}
-                            </span>
-                            {member.uid === profile.uid && (
-                              <span className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
-                                (You)
+                      <div
+                        role={canExpand ? 'button' : undefined}
+                        tabIndex={canExpand ? 0 : undefined}
+                        aria-expanded={canExpand ? isExpanded : undefined}
+                        onClick={
+                          canExpand
+                            ? () =>
+                                setExpandedMemberId((prev) =>
+                                  prev === member.id ? null : member.id,
+                                )
+                            : undefined
+                        }
+                        onKeyDown={
+                          canExpand
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setExpandedMemberId((prev) =>
+                                    prev === member.id ? null : member.id,
+                                  );
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`flex items-center justify-between gap-3 ${
+                          canExpand ? 'cursor-pointer' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <AvatarBadge
+                            name={member.name}
+                            colorIndex={member.colorIndex}
+                            size="md"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                                {member.name}
                               </span>
+                              {member.uid === profile.uid && (
+                                <span className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
+                                  (You)
+                                </span>
+                              )}
+                            </div>
+                            <p
+                              className={`text-xs font-medium mt-0.5 ${
+                                isPositive
+                                  ? 'text-[#2D7A5E] dark:text-emerald-400'
+                                  : isNegative
+                                    ? 'text-[#D96B52] dark:text-[#F09A84]'
+                                    : 'text-[#78716C] dark:text-[#A8A29E]'
+                              }`}
+                            >
+                              {isPositive
+                                ? 'Gets back'
+                                : isNegative
+                                  ? 'Owes'
+                                  : 'All settled'}
+                              {canExpand && (
+                                <span className="text-[#78716C] dark:text-[#A8A29E] font-normal">
+                                  {' '}
+                                  · {memberExpenses.length} expense
+                                  {memberExpenses.length === 1 ? '' : 's'}
+                                </span>
+                              )}
+                            </p>
+                            {isPositive && memberEmail && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleCopyETransferEmail(memberEmail, balCopyKey);
+                                }}
+                                className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer max-w-full ${
+                                  isBalCopied
+                                    ? 'bg-emerald-100 text-[#2D7A5E] dark:bg-emerald-950/70 dark:text-emerald-300'
+                                    : 'bg-[#F1EFEA] hover:bg-[#E7E4DC] text-[#57534E] dark:bg-[#25221E] dark:hover:bg-[#322E29] dark:text-[#D6D3CD]'
+                                }`}
+                              >
+                                <span className="font-money truncate">{memberEmail}</span>
+                                {isBalCopied ? (
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                              </button>
                             )}
                           </div>
-                          <p
-                            className={`text-xs font-medium mt-0.5 ${
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`font-money text-base font-bold ${
                               isPositive
                                 ? 'text-[#2D7A5E] dark:text-emerald-400'
                                 : isNegative
                                   ? 'text-[#D96B52] dark:text-[#F09A84]'
-                                  : 'text-[#78716C] dark:text-[#A8A29E]'
+                                  : 'text-[#2D7A5E] dark:text-emerald-400'
                             }`}
                           >
                             {isPositive
-                              ? 'Gets back'
+                              ? `+${formatCents(netCents, group.currency)}`
                               : isNegative
-                                ? 'Owes'
-                                : 'All settled'}
-                          </p>
-                          {isPositive && memberEmail && (
+                                ? formatCents(netCents, group.currency)
+                                : formatCents(0, group.currency)}
+                          </span>
+                          {canExpand && (
+                            <span
+                              className="w-6 h-6 inline-flex items-center justify-center text-[#A8A29E]"
+                              aria-hidden="true"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-4 h-4" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4" />
+                              )}
+                            </span>
+                          )}
+                          {isOwner && member.uid !== group.ownerUid && (
                             <button
                               type="button"
-                              onClick={() => handleCopyETransferEmail(memberEmail, balCopyKey)}
-                              className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer max-w-full ${
-                                isBalCopied
-                                  ? 'bg-emerald-100 text-[#2D7A5E] dark:bg-emerald-950/70 dark:text-emerald-300'
-                                  : 'bg-[#F1EFEA] hover:bg-[#E7E4DC] text-[#57534E] dark:bg-[#25221E] dark:hover:bg-[#322E29] dark:text-[#D6D3CD]'
-                              }`}
+                              aria-label={`Remove ${member.name}`}
+                              title={
+                                netCents !== 0
+                                  ? 'Settle balance before removing'
+                                  : `Remove ${member.name}`
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMemberToRemove({ member, netCents });
+                              }}
+                              className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
                             >
-                              <span className="font-money truncate">{memberEmail}</span>
-                              {isBalCopied ? (
-                                <Check className="w-3.5 h-3.5 shrink-0" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5 shrink-0" />
-                              )}
+                              <UserMinus className="w-4 h-4" />
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`font-money text-base font-bold ${
-                            isPositive
-                              ? 'text-[#2D7A5E] dark:text-emerald-400'
-                              : isNegative
-                                ? 'text-[#D96B52] dark:text-[#F09A84]'
-                                : 'text-[#2D7A5E] dark:text-emerald-400'
-                          }`}
-                        >
-                          {isPositive
-                            ? `+${formatCents(netCents, group.currency)}`
-                            : isNegative
-                              ? formatCents(netCents, group.currency)
-                              : formatCents(0, group.currency)}
-                        </span>
-                        {isOwner && member.uid !== group.ownerUid && (
-                          <button
-                            type="button"
-                            aria-label={`Remove ${member.name}`}
-                            title={
-                              netCents !== 0
-                                ? 'Settle balance before removing'
-                                : `Remove ${member.name}`
-                            }
-                            onClick={() => setMemberToRemove({ member, netCents })}
-                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 transition-colors cursor-pointer"
-                          >
-                            <UserMinus className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
+                      {isExpanded && (
+                        <div className="mt-3 pt-3 border-t border-[#1C1917]/[0.06] dark:border-white/[0.06] space-y-1.5">
+                          {memberExpenses.map((exp) => {
+                            const isPayer = exp.paidByMemberId === member.id;
+                            const shareCents = exp.shares?.[member.id] ?? 0;
+                            const isOpening = openingExpenseId === exp.id;
+                            return (
+                              <button
+                                key={exp.id}
+                                type="button"
+                                onClick={() => void handleOpenExpense(exp)}
+                                className="w-full rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3 bg-[#FAF9F6] hover:bg-[#F1EFEA] dark:bg-[#141311] dark:hover:bg-[#25221E] transition-colors text-left cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                                    {exp.description}
+                                  </p>
+                                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-money truncate">
+                                    {isPayer
+                                      ? `Paid ${formatCents(exp.amountCents, group.currency)}`
+                                      : `Share ${formatCents(shareCents, group.currency)}`}
+                                    {' · '}
+                                    {formatRelativeTime(exp.createdAtMs)}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 text-[#A8A29E]">
+                                  {isOpening ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <ChevronRight className="w-4 h-4" />
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

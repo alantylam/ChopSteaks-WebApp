@@ -563,3 +563,68 @@ export function resolveGroupMemberPayerId(params: {
   }
   return groupMembers.find((m) => m.uid === currentUid)?.id || groupMembers[0]?.id || '';
 }
+
+export function deriveQuickExpenseEditState(
+  expense: Pick<GroupExpense, 'amountCents' | 'splitMode' | 'shares'>,
+  members: Pick<GroupMember, 'id'>[],
+): {
+  splitMode: 'equal' | 'exact' | 'percent';
+  includedIds: string[];
+  exactInputs: Record<string, string>;
+  percentInputs: Record<string, string>;
+} {
+  const splitMode: 'equal' | 'exact' | 'percent' =
+    expense.splitMode === 'equal' ||
+    expense.splitMode === 'exact' ||
+    expense.splitMode === 'percent'
+      ? expense.splitMode
+      : 'exact';
+
+  const matchingIds = members
+    .filter((m) => (expense.shares?.[m.id] ?? 0) > 0)
+    .map((m) => m.id);
+  const includedIds =
+    matchingIds.length > 0 ? matchingIds : members.map((m) => m.id);
+
+  const exactInputs: Record<string, string> = {};
+  for (const m of members) {
+    const share = expense.shares?.[m.id] ?? 0;
+    exactInputs[m.id] = share > 0 ? centsToInputString(share) : '';
+  }
+
+  const percentInputs: Record<string, string> = {};
+  if (expense.amountCents > 0 && matchingIds.length > 0) {
+    let largestId = matchingIds[0];
+    let largestShare = -1;
+    let sumTenths = 0;
+
+    for (const m of members) {
+      const share = expense.shares?.[m.id] ?? 0;
+      if (share > 0) {
+        const tenths = Math.round((share / expense.amountCents) * 1000);
+        percentInputs[m.id] = (tenths / 10).toFixed(1);
+        sumTenths += tenths;
+        if (share > largestShare) {
+          largestShare = share;
+          largestId = m.id;
+        }
+      } else {
+        percentInputs[m.id] = '0';
+      }
+    }
+
+    const diffTenths = 1000 - sumTenths;
+    if (diffTenths !== 0) {
+      const adjustedTenths =
+        Math.round(Number(percentInputs[largestId]) * 10) + diffTenths;
+      percentInputs[largestId] = (adjustedTenths / 10).toFixed(1);
+    }
+  } else {
+    const evenPct = members.length > 0 ? (100 / members.length).toFixed(1) : '0';
+    for (const m of members) {
+      percentInputs[m.id] = evenPct;
+    }
+  }
+
+  return { splitMode, includedIds, exactInputs, percentInputs };
+}

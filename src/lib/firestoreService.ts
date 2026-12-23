@@ -174,6 +174,33 @@ export async function updateUserProfile(
 // ============================================================================
 // Receipt Splits (/splits/{splitId})
 // ============================================================================
+function mapSplitDoc(
+  id: string,
+  data: Record<string, unknown>,
+  fallbackOwnerUid = '',
+): ReceiptSplit {
+  return {
+    id,
+    ownerUid: String(data.ownerUid || fallbackOwnerUid),
+    title: String(data.title || 'Untitled Split'),
+    currency: (data.currency as CurrencySymbol) || '$',
+    status: data.status === 'settled' ? 'settled' : 'open',
+    participants: Array.isArray(data.participants)
+      ? (data.participants as SplitParticipant[])
+      : [],
+    items: Array.isArray(data.items) ? (data.items as ReceiptItem[]) : [],
+    taxCents: Math.round(Number(data.taxCents || 0)),
+    tipCents: Math.round(Number(data.tipCents || 0)),
+    feesCents: Math.round(Number(data.feesCents || 0)),
+    tipPercent: normalizeTipPercent(Number(data.tipPercent ?? -1), { allowManual: true }),
+    paidById: String(data.paidById || ''),
+    totalCents: Math.round(Number(data.totalCents || 0)),
+    groupId: String(data.groupId || ''),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
 export function subscribeUserSplits(
   uid: string,
   onData: (splits: ReceiptSplit[]) => void,
@@ -187,29 +214,9 @@ export function subscribeUserSplits(
   return onSnapshot(
     q,
     (snapshot) => {
-      const rows: ReceiptSplit[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ownerUid: String(data.ownerUid || uid),
-          title: String(data.title || 'Untitled Split'),
-          currency: (data.currency as CurrencySymbol) || '$',
-          status: data.status === 'settled' ? 'settled' : 'open',
-          participants: Array.isArray(data.participants)
-            ? (data.participants as SplitParticipant[])
-            : [],
-          items: Array.isArray(data.items) ? (data.items as ReceiptItem[]) : [],
-          taxCents: Math.round(Number(data.taxCents || 0)),
-          tipCents: Math.round(Number(data.tipCents || 0)),
-          feesCents: Math.round(Number(data.feesCents || 0)),
-          tipPercent: normalizeTipPercent(Number(data.tipPercent ?? -1), { allowManual: true }),
-          paidById: String(data.paidById || ''),
-          totalCents: Math.round(Number(data.totalCents || 0)),
-          groupId: String(data.groupId || ''),
-          createdAtMs: tsToMs(data.createdAt),
-          updatedAtMs: tsToMs(data.updatedAt),
-        };
-      });
+      const rows: ReceiptSplit[] = snapshot.docs.map((d) =>
+        mapSplitDoc(d.id, d.data() as Record<string, unknown>, uid),
+      );
       rows.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
       onData(rows);
     },
@@ -217,6 +224,17 @@ export function subscribeUserSplits(
       handleFirestoreError(error, OperationType.LIST, path);
     },
   );
+}
+
+export async function getReceiptSplit(splitId: string): Promise<ReceiptSplit | null> {
+  const path = `splits/${splitId}`;
+  try {
+    const snap = await getDoc(doc(db, 'splits', splitId));
+    if (!snap.exists()) return null;
+    return mapSplitDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }
 
 export async function saveReceiptSplit(params: {
@@ -702,6 +720,45 @@ export async function addGroupExpense(params: {
     return expenseId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateGroupExpense(params: {
+  groupId: string;
+  expenseId: string;
+  description: string;
+  amountCents: number;
+  paidByMemberId: string;
+  splitMode: ExpenseSplitMode;
+  shares: Record<string, number>;
+}): Promise<void> {
+  const path = `groups/${params.groupId}/expenses/${params.expenseId}`;
+
+  const cleanShares: Record<string, number> = {};
+  for (const [k, v] of Object.entries(params.shares)) {
+    const rounded = Math.round(v);
+    if (rounded > 0) {
+      cleanShares[k.slice(0, 64)] = rounded;
+    }
+  }
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'groups', params.groupId, 'expenses', params.expenseId), {
+    description: (params.description.trim() || 'Expense').slice(0, 140),
+    amountCents: Math.max(1, Math.min(1_000_000_000, Math.round(params.amountCents))),
+    paidByMemberId: params.paidByMemberId.slice(0, 64),
+    splitMode: params.splitMode,
+    shares: cleanShares,
+  });
+
+  batch.update(doc(db, 'groups', params.groupId), {
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
