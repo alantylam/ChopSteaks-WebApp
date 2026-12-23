@@ -13,12 +13,15 @@ import {
   formatGroupSettleUpText,
   formatRelativeTime,
   formatSplitShareText,
+  formatTipPercent,
   generateId,
   generateInviteCode,
   getFirstName,
   getInitials,
   hashToColorIndex,
+  normalizeTipPercent,
   parseCurrencyToCents,
+  parseTipPercentInput,
   simplifyDebts,
   splitEvenly,
 } from './math.ts';
@@ -416,4 +419,35 @@ test('buildItemizedGroupShares maps linked members and assigns unassigned remain
   assert.equal(result.payerMemberId, 'm1');
   assert.deepEqual(result.shares, { m1: 3000 });
 });
+
+test('tip percentage helpers normalize, parse, and format whole and decimal values', () => {
+  assert.equal(normalizeTipPercent(12.5), 12.5);
+  assert.equal(normalizeTipPercent(12.567), 12.57);
+  assert.equal(normalizeTipPercent(150), 100);
+  assert.equal(normalizeTipPercent(-5), 0);
+  assert.equal(normalizeTipPercent(-1, { allowManual: true }), -1);
+  assert.equal(normalizeTipPercent(-20, { allowManual: true }), -1);
+  assert.equal(normalizeTipPercent(Number.NaN), 18);
+  assert.equal(normalizeTipPercent(Number.NaN, { allowManual: true }), -1);
+
+  assert.deepEqual(parseTipPercentInput(''), { status: 'empty', value: null });
+  assert.deepEqual(parseTipPercentInput('   '), { status: 'empty', value: null });
+  assert.deepEqual(parseTipPercentInput('12'), { status: 'valid', value: 12 });
+  assert.deepEqual(parseTipPercentInput('12.5'), { status: 'valid', value: 12.5 });
+  assert.deepEqual(parseTipPercentInput('.5'), { status: 'valid', value: 0.5 });
+  assert.deepEqual(parseTipPercentInput('12.'), { status: 'valid', value: 12 });
+  assert.deepEqual(parseTipPercentInput('0'), { status: 'valid', value: 0 });
+  assert.deepEqual(parseTipPercentInput('100'), { status: 'valid', value: 100 });
+  assert.deepEqual(parseTipPercentInput('12.345'), { status: 'valid', value: 12.35 });
+  assert.deepEqual(parseTipPercentInput('101'), { status: 'invalid', value: null });
+  assert.deepEqual(parseTipPercentInput('-5'), { status: 'invalid', value: null });
+  assert.deepEqual(parseTipPercentInput('abc'), { status: 'invalid', value: null });
+  assert.deepEqual(parseTipPercentInput('12.3.4'), { status: 'invalid', value: null });
+
+  assert.equal(formatTipPercent(18), '18');
+  assert.equal(formatTipPercent(12.5), '12.5');
+  assert.equal(formatTipPercent(12.567), '12.57');
+  assert.equal(formatTipPercent(0), '0');
+});
+
 

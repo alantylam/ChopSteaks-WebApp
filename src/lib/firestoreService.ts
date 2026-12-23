@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { generateId, generateInviteCode, hashToColorIndex } from './math';
+import { generateId, generateInviteCode, hashToColorIndex, normalizeTipPercent } from './math';
 import type {
   CurrencySymbol,
   DefaultTipPreset,
@@ -32,6 +32,13 @@ import type {
   SplitParticipant,
   UserProfile,
 } from '../types/chopsteaks';
+
+function readDefaultTipPercent(val: unknown): number {
+  if (typeof val === 'number' && Number.isFinite(val) && val >= 0 && val <= 100) {
+    return normalizeTipPercent(val);
+  }
+  return 18;
+}
 
 function tsToMs(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -60,9 +67,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
         darkMode: Boolean(data.darkMode),
         billDisplayName: String(data.billDisplayName || user.displayName?.split(' ')[0] || 'Me'),
         defaultCurrency: (data.defaultCurrency as CurrencySymbol) || '$',
-        defaultTipPercent: ([0, 10, 15, 18, 20].includes(Number(data.defaultTipPercent))
-          ? Number(data.defaultTipPercent)
-          : 18) as DefaultTipPreset,
+        defaultTipPercent: readDefaultTipPercent(data.defaultTipPercent),
         createdAtMs: tsToMs(data.createdAt),
         updatedAtMs: tsToMs(data.updatedAt),
       };
@@ -116,9 +121,7 @@ export function subscribeUserProfile(
         darkMode: Boolean(d.darkMode),
         billDisplayName: String(d.billDisplayName || 'Me'),
         defaultCurrency: (d.defaultCurrency as CurrencySymbol) || '$',
-        defaultTipPercent: ([0, 10, 15, 18, 20].includes(Number(d.defaultTipPercent))
-          ? Number(d.defaultTipPercent)
-          : 18) as DefaultTipPreset,
+        defaultTipPercent: readDefaultTipPercent(d.defaultTipPercent),
         createdAtMs: tsToMs(d.createdAt),
         updatedAtMs: tsToMs(d.updatedAt),
       });
@@ -144,8 +147,8 @@ export async function updateUserProfile(
       if (cleaned.length > 0) payload.billDisplayName = cleaned;
     }
     if (updates.defaultCurrency) payload.defaultCurrency = updates.defaultCurrency;
-    if (typeof updates.defaultTipPercent === 'number') {
-      payload.defaultTipPercent = updates.defaultTipPercent;
+    if (typeof updates.defaultTipPercent === 'number' && Number.isFinite(updates.defaultTipPercent)) {
+      payload.defaultTipPercent = normalizeTipPercent(updates.defaultTipPercent);
     }
     await updateDoc(doc(db, 'users', uid), payload);
   } catch (error) {
@@ -184,7 +187,7 @@ export function subscribeUserSplits(
           taxCents: Math.round(Number(data.taxCents || 0)),
           tipCents: Math.round(Number(data.tipCents || 0)),
           feesCents: Math.round(Number(data.feesCents || 0)),
-          tipPercent: Math.round(Number(data.tipPercent ?? -1)),
+          tipPercent: normalizeTipPercent(Number(data.tipPercent ?? -1), { allowManual: true }),
           paidById: String(data.paidById || ''),
           totalCents: Math.round(Number(data.totalCents || 0)),
           groupId: String(data.groupId || ''),
@@ -250,7 +253,7 @@ export async function saveReceiptSplit(params: {
     taxCents: Math.max(0, Math.min(100_000_000, Math.round(params.taxCents))),
     tipCents: Math.max(0, Math.min(100_000_000, Math.round(params.tipCents))),
     feesCents: Math.max(0, Math.min(100_000_000, Math.round(params.feesCents ?? 0))),
-    tipPercent: Math.max(-1, Math.min(100, Math.round(params.tipPercent))),
+    tipPercent: normalizeTipPercent(params.tipPercent, { allowManual: true }),
     paidById: safePaidById,
     totalCents: Math.max(0, Math.min(200_000_000, Math.round(params.totalCents))),
     groupId: (params.groupId || '').slice(0, 128),
