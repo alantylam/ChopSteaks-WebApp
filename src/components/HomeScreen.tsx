@@ -225,6 +225,7 @@ export function HomeScreen({
           <div className="space-y-3">
             {splits.map((split, index) => {
               const isSettled = split.status === 'settled';
+              const isGroupSplit = Boolean(split.groupId?.trim());
               return (
                 <motion.div
                   key={split.id}
@@ -261,9 +262,21 @@ export function HomeScreen({
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                          {split.title}
-                        </h3>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                            {split.title}
+                          </h3>
+                          <span
+                            data-split-kind={isGroupSplit ? 'group' : 'quick'}
+                            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${
+                              isGroupSplit
+                                ? 'bg-[#EEF2F6] dark:bg-sky-950/50 text-[#3B5978] dark:text-sky-300 border border-[#3B5978]/15 dark:border-sky-400/20'
+                                : 'bg-[#F5F3EE] dark:bg-white/[0.07] text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.08] dark:border-white/[0.08]'
+                            }`}
+                          >
+                            {isGroupSplit ? 'Group' : 'Quick'}
+                          </span>
+                        </div>
                         <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
                           {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
                           {formatRelativeTime(split.updatedAtMs)}
@@ -282,20 +295,34 @@ export function HomeScreen({
                         <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                           {formatCents(split.totalCents, split.currency)}
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleSplitStatus(split);
-                          }}
-                          className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                            isSettled
-                              ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD] hover:bg-[#E7E3DC] dark:hover:bg-[#35312C]'
-                              : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30'
-                          }`}
-                        >
-                          {isSettled ? 'Settled' : 'Pending'}
-                        </button>
+                        {isGroupSplit ? (
+                          <span
+                            data-status-readonly="true"
+                            title="Group expense status is managed inside the group"
+                            className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                              isSettled
+                                ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]'
+                                : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                            }`}
+                          >
+                            {isSettled ? 'Settled' : 'Pending'}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleSplitStatus(split);
+                            }}
+                            className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                              isSettled
+                                ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD] hover:bg-[#E7E3DC] dark:hover:bg-[#35312C]'
+                                : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30'
+                            }`}
+                          >
+                            {isSettled ? 'Settled' : 'Pending'}
+                          </button>
+                        )}
                       </div>
 
                       <button

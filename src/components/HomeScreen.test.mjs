@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'bun:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HomeScreen } from './HomeScreen.tsx';
+
+function makeProfile(overrides = {}) {
+  return {
+    uid: 'u1',
+    displayName: 'Alan Lam',
+    email: 'alan@example.com',
+    photoURL: '',
+    darkMode: false,
+    billDisplayName: 'Alan',
+    defaultCurrency: 'C$',
+    defaultTipPercent: 18,
+    eTransferEmail: '',
+    createdAtMs: 1,
+    updatedAtMs: 1,
+    ...overrides,
+  };
+}
+
+function makeSplit(overrides = {}) {
+  return {
+    id: 'spl_1',
+    ownerUid: 'u1',
+    title: 'Lunch Split',
+    currency: 'C$',
+    status: 'open',
+    participants: [
+      { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+      { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+    ],
+    items: [
+      { id: 'itm_1', name: 'Ramen', quantity: 1, unitPriceCents: 2000, claimedBy: ['p1'] },
+    ],
+    taxCents: 200,
+    tipCents: 300,
+    feesCents: 0,
+    tipPercent: 15,
+    paidById: 'p1',
+    totalCents: 2500,
+    groupId: '',
+    createdAtMs: 1000,
+    updatedAtMs: 2000,
+    ...overrides,
+  };
+}
+
+function renderHome(splits, overrides = {}) {
+  return renderToStaticMarkup(
+    React.createElement(HomeScreen, {
+      profile: makeProfile(),
+      splits,
+      groups: [],
+      loading: false,
+      onOpenQuickSplit: () => {},
+      onOpenGroups: () => {},
+      onOpenGroupDetail: () => {},
+      onOpenCreateGroup: () => {},
+      onOpenSettings: () => {},
+      onToggleSplitStatus: () => {},
+      onDeleteSplit: () => {},
+      ...overrides,
+    }),
+  );
+}
+
+describe('HomeScreen Recent Splits badges', () => {
+  it('renders Quick badge and interactive Pending button for open standalone quick split', () => {
+    const html = renderHome([makeSplit({ id: 'spl_q_open', groupId: '', status: 'open' })]);
+
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.doesNotMatch(html, /data-split-kind="group"/);
+    assert.match(html, /<button[^>]*>Pending<\/button>/);
+    assert.doesNotMatch(html, /data-status-readonly="true"/);
+  });
+
+  it('renders Quick badge and interactive Settled button for settled standalone quick split', () => {
+    const html = renderHome([makeSplit({ id: 'spl_q_settled', groupId: '', status: 'settled' })]);
+
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.match(html, /<button[^>]*>Settled<\/button>/);
+    assert.doesNotMatch(html, /data-status-readonly="true"/);
+  });
+
+  it('renders Group badge and read-only Pending span for open group-linked split', () => {
+    const html = renderHome([makeSplit({ id: 'spl_g_open', groupId: 'g1', status: 'open' })]);
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.doesNotMatch(html, /data-split-kind="quick"/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Pending<\/span>/);
+    assert.doesNotMatch(html, /<button[^>]*>Pending<\/button>/);
+  });
+
+  it('renders Group badge and read-only Settled span for settled group-linked split', () => {
+    const html = renderHome([makeSplit({ id: 'spl_g_settled', groupId: 'g1', status: 'settled' })]);
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
+    assert.doesNotMatch(html, /<button[^>]*>Settled<\/button>/);
+  });
+
+  it('renders both Quick and Group splits accurately in a mixed list', () => {
+    const html = renderHome([
+      makeSplit({ id: 'spl_1', title: 'Coffee Run', groupId: '', status: 'open' }),
+      makeSplit({ id: 'spl_2', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
+    ]);
+
+    assert.match(html, /Coffee Run/);
+    assert.match(html, /Cabin Groceries/);
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /<button[^>]*>Pending<\/button>/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
+  });
+});
