@@ -220,15 +220,16 @@ describe('HomeScreen Recent Splits badges', () => {
 });
 
 describe('HomeScreen Recent Splits delete button', () => {
-  it('renders delete button for standalone quick splits', () => {
+  it('renders delete button without spacer for standalone quick splits', () => {
     const html = renderHome([
       makeSplit({ id: 'spl_q_del', title: 'Lunch Split', groupId: '', status: 'open' }),
     ]);
 
     assert.match(html, /aria-label="Delete Lunch Split"/);
+    assert.doesNotMatch(html, /data-delete-spacer="true"/);
   });
 
-  it('does not render delete button for open or settled group-linked splits', () => {
+  it('renders alignment spacer instead of delete button for open or settled group-linked splits', () => {
     const html = renderHome([
       makeSplit({ id: 'spl_g_open_del', title: 'Cabin Dinner', groupId: 'g1', status: 'open' }),
       makeSplit({ id: 'spl_g_settled_del', title: 'Ski Pass', groupId: 'g1', status: 'settled' }),
@@ -236,9 +237,11 @@ describe('HomeScreen Recent Splits delete button', () => {
 
     assert.doesNotMatch(html, /aria-label="Delete Cabin Dinner"/);
     assert.doesNotMatch(html, /aria-label="Delete Ski Pass"/);
+    const spacers = html.match(/<span[^>]*data-delete-spacer="true"[^>]*class="[^"]*w-8 h-8[^"]*"[^>]*><\/span>/g) || [];
+    assert.equal(spacers.length, 2);
   });
 
-  it('renders delete button only for quick splits in a mixed list', () => {
+  it('renders delete button for quick splits and alignment spacer for group splits in a mixed list', () => {
     const html = renderHome([
       makeSplit({ id: 'spl_mix_q', title: 'Coffee Run', groupId: '', status: 'open' }),
       makeSplit({ id: 'spl_mix_g', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
@@ -246,5 +249,7 @@ describe('HomeScreen Recent Splits delete button', () => {
 
     assert.match(html, /aria-label="Delete Coffee Run"/);
     assert.doesNotMatch(html, /aria-label="Delete Cabin Groceries"/);
+    const spacers = html.match(/<span[^>]*data-delete-spacer="true"[^>]*class="[^"]*w-8 h-8[^"]*"[^>]*><\/span>/g) || [];
+    assert.equal(spacers.length, 1);
   });
 });

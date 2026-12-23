@@ -375,7 +375,13 @@ export function HomeScreen({
                         )}
                       </div>
 
-                      {!isGroupSplit && (
+                      {isGroupSplit ? (
+                        <span
+                          aria-hidden="true"
+                          data-delete-spacer="true"
+                          className="w-8 h-8 shrink-0"
+                        />
+                      ) : (
                         <button
                           type="button"
                           aria-label={`Delete ${split.title}`}
