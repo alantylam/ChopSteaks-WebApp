@@ -24,6 +24,7 @@ import {
   SPLIT_TIP_PRESETS,
   type CurrencySymbol,
   type ExpenseGroup,
+  type GroupExpense,
   type ReceiptItem,
   type ReceiptSplit,
   type SplitParticipant,
@@ -36,6 +37,7 @@ import {
   computeExactAllocation,
   computePercentAllocation,
   computeSplitBreakdown,
+  deriveQuickExpenseEditState,
   formatCents,
   formatSplitShareText,
   formatTipPercent,
@@ -48,13 +50,18 @@ import {
   splitEvenly,
 } from '../lib/math';
 import { scanReceiptImage } from '../lib/receiptScanner';
-import { addGroupExpense, saveReceiptSplit } from '../lib/firestoreService';
+import {
+  addGroupExpense,
+  saveReceiptSplit,
+  updateGroupExpense,
+} from '../lib/firestoreService';
 import { AvatarBadge } from './AvatarBadge';
 import { APPLE_SPRING } from './MotionPrimitives';
 
 interface QuickSplitScreenProps {
   profile: UserProfile;
   existingSplit?: ReceiptSplit;
+  editingGroupExpense?: GroupExpense;
   groups: ExpenseGroup[];
   autoScan?: boolean;
   preselectedGroupId?: string;
@@ -67,6 +74,7 @@ interface QuickSplitScreenProps {
 export function QuickSplitScreen({
   profile,
   existingSplit,
+  editingGroupExpense,
   groups,
   autoScan,
   preselectedGroupId,
@@ -75,15 +83,23 @@ export function QuickSplitScreen({
   onSaved,
   onToast,
 }: QuickSplitScreenProps) {
-  const isEditing = Boolean(existingSplit);
+  const isEditingGroupExpense = Boolean(editingGroupExpense);
+  const isEditing = Boolean(existingSplit || editingGroupExpense);
 
   // Initialize from existing split, preselected group, or user defaults
   const initialGroup = useMemo(() => {
-    const gid = existingSplit?.groupId || preselectedGroupId || '';
+    const gid = existingSplit?.groupId || editingGroupExpense?.groupId || preselectedGroupId || '';
     return groups.find((g) => g.id === gid) || null;
-  }, [existingSplit?.groupId, preselectedGroupId, groups]);
+  }, [existingSplit?.groupId, editingGroupExpense?.groupId, preselectedGroupId, groups]);
 
-  const [title, setTitle] = useState(existingSplit?.title || '');
+  const initialQuickEdit = useMemo(() => {
+    if (!editingGroupExpense || existingSplit || !initialGroup) return null;
+    return deriveQuickExpenseEditState(editingGroupExpense, initialGroup.members);
+  }, [editingGroupExpense, existingSplit, initialGroup]);
+
+  const [title, setTitle] = useState(
+    existingSplit?.title || editingGroupExpense?.description || '',
+  );
   const [currency, setCurrency] = useState<CurrencySymbol>(
     existingSplit?.currency || initialGroup?.currency || profile.defaultCurrency || '$',
   );
@@ -148,6 +164,7 @@ export function QuickSplitScreen({
 
   const [paidById, setPaidById] = useState<string>(() => {
     if (existingSplit?.paidById) return existingSplit.paidById;
+    if (editingGroupExpense?.paidByMemberId) return editingGroupExpense.paidByMemberId;
     if (initialGroup) {
       const me = initialGroup.members.find((m) => m.uid === profile.uid);
       if (me) return me.id;
@@ -157,7 +174,7 @@ export function QuickSplitScreen({
   });
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>(
-    existingSplit?.groupId || preselectedGroupId || '',
+    existingSplit?.groupId || editingGroupExpense?.groupId || preselectedGroupId || '',
   );
 
   const selectedGroup = useMemo(
@@ -165,16 +182,29 @@ export function QuickSplitScreen({
     [groups, selectedGroupId],
   );
 
-  const [entryMode, setEntryMode] = useState<'itemized' | 'quick'>(() =>
-    initialEntryMode === 'quick' && !isEditing && Boolean(initialGroup) ? 'quick' : 'itemized',
+  const [entryMode, setEntryMode] = useState<'itemized' | 'quick'>(() => {
+    if (existingSplit) return 'itemized';
+    if (editingGroupExpense && initialGroup) return 'quick';
+    return initialEntryMode === 'quick' && !isEditing && Boolean(initialGroup)
+      ? 'quick'
+      : 'itemized';
+  });
+  const [quickAmountInput, setQuickAmountInput] = useState(() =>
+    editingGroupExpense && !existingSplit
+      ? centsToInputString(editingGroupExpense.amountCents)
+      : '',
   );
-  const [quickAmountInput, setQuickAmountInput] = useState('');
-  const [quickSplitMode, setQuickSplitMode] = useState<'equal' | 'exact' | 'percent'>('equal');
+  const [quickSplitMode, setQuickSplitMode] = useState<'equal' | 'exact' | 'percent'>(
+    () => initialQuickEdit?.splitMode ?? 'equal',
+  );
   const [quickIncludedIds, setQuickIncludedIds] = useState<string[]>(() =>
-    initialGroup ? initialGroup.members.map((m) => m.id) : [],
+    initialQuickEdit?.includedIds ?? (initialGroup ? initialGroup.members.map((m) => m.id) : []),
   );
-  const [quickExactInputs, setQuickExactInputs] = useState<Record<string, string>>({});
+  const [quickExactInputs, setQuickExactInputs] = useState<Record<string, string>>(
+    () => initialQuickEdit?.exactInputs ?? {},
+  );
   const [quickPercentInputs, setQuickPercentInputs] = useState<Record<string, string>>(() => {
+    if (initialQuickEdit) return initialQuickEdit.percentInputs;
     const initPct: Record<string, string> = {};
     if (initialGroup && initialGroup.members.length > 0) {
       const evenPct = (100 / initialGroup.members.length).toFixed(1);
@@ -545,11 +575,15 @@ export function QuickSplitScreen({
       setSaveError('Enter a valid custom tip percentage between 0% and 100%.');
       return;
     }
+    if (isEditingGroupExpense && selectedGroupId && calc.grandTotalCents <= 0) {
+      setSaveError('Total must be greater than zero to update the group expense.');
+      return;
+    }
     setSaving(true);
     try {
       const safeTitle = title.trim() || 'Quick Split';
       const splitId = await saveReceiptSplit({
-        uid: profile.uid,
+        uid: existingSplit?.ownerUid || profile.uid,
         existingSplitId: existingSplit?.id,
         title: safeTitle,
         currency,
@@ -565,9 +599,32 @@ export function QuickSplitScreen({
         groupId: selectedGroupId,
       });
 
-      // If posting a new split to a Group, log the itemized breakdown into the group ledger
+      // If posting a new split or editing a group-linked split, sync to the group ledger
       let postedGroupId: string | undefined;
-      if (!isEditing && selectedGroupId && calc.grandTotalCents > 0) {
+      if (editingGroupExpense && selectedGroupId) {
+        const targetGroup = groups.find((g) => g.id === selectedGroupId);
+        if (targetGroup) {
+          const { payerMemberId, shares } = buildItemizedGroupShares({
+            calc,
+            participants,
+            paidById,
+            groupMembers: targetGroup.members,
+            currentUid: profile.uid,
+          });
+          if (payerMemberId) {
+            await updateGroupExpense({
+              groupId: targetGroup.id,
+              expenseId: editingGroupExpense.id,
+              description: `${safeTitle} (Itemized Receipt)`,
+              amountCents: calc.grandTotalCents,
+              paidByMemberId: payerMemberId,
+              splitMode: 'itemized',
+              shares,
+            });
+            postedGroupId = targetGroup.id;
+          }
+        }
+      } else if (!isEditing && selectedGroupId && calc.grandTotalCents > 0) {
         const targetGroup = groups.find((g) => g.id === selectedGroupId);
         if (targetGroup) {
           const { payerMemberId, shares } = buildItemizedGroupShares({
@@ -674,16 +731,28 @@ export function QuickSplitScreen({
 
     setSaving(true);
     try {
-      await addGroupExpense({
-        groupId: selectedGroup.id,
-        description: title.trim(),
-        amountCents: quickTotalCents,
-        paidByMemberId: quickResolvedPayerId || selectedGroup.members[0]?.id || '',
-        isSettlement: false,
-        splitMode: quickSplitMode,
-        shares: result.shares,
-        createdByUid: profile.uid,
-      });
+      if (editingGroupExpense) {
+        await updateGroupExpense({
+          groupId: selectedGroup.id,
+          expenseId: editingGroupExpense.id,
+          description: title.trim(),
+          amountCents: quickTotalCents,
+          paidByMemberId: quickResolvedPayerId || selectedGroup.members[0]?.id || '',
+          splitMode: quickSplitMode,
+          shares: result.shares,
+        });
+      } else {
+        await addGroupExpense({
+          groupId: selectedGroup.id,
+          description: title.trim(),
+          amountCents: quickTotalCents,
+          paidByMemberId: quickResolvedPayerId || selectedGroup.members[0]?.id || '',
+          isSettlement: false,
+          splitMode: quickSplitMode,
+          shares: result.shares,
+          createdByUid: profile.uid,
+        });
+      }
       onSaved('', selectedGroup.id);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Unable to save expense.');
@@ -692,7 +761,7 @@ export function QuickSplitScreen({
     }
   };
 
-  const isQuickMode = entryMode === 'quick' && !isEditing && Boolean(selectedGroup);
+  const isQuickMode = entryMode === 'quick' && Boolean(selectedGroup) && !existingSplit;
 
   const activeParticipantObj = participants.find((p) => p.id === activeClaimer) || null;
   const activeColorToken = activeParticipantObj
@@ -714,11 +783,13 @@ export function QuickSplitScreen({
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-              {isEditing
-                ? 'Edit Receipt Split'
-                : preselectedGroupId
-                  ? 'Add Group Expense'
-                  : 'Quick Split'}
+              {isEditingGroupExpense
+                ? 'Edit Group Expense'
+                : isEditing
+                  ? 'Edit Receipt Split'
+                  : preselectedGroupId
+                    ? 'Add Group Expense'
+                    : 'Quick Split'}
             </h1>
             <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
               {selectedGroup && preselectedGroupId
@@ -1111,7 +1182,15 @@ export function QuickSplitScreen({
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>{saving ? 'Adding...' : 'Add to Group Ledger'}</span>
+              <span>
+                {saving
+                  ? isEditingGroupExpense
+                    ? 'Saving...'
+                    : 'Adding...'
+                  : isEditingGroupExpense
+                    ? 'Save Changes'
+                    : 'Add to Group Ledger'}
+              </span>
             </motion.button>
           </form>
         </section>
@@ -1848,9 +1927,11 @@ export function QuickSplitScreen({
             <span>
               {saving
                 ? 'Saving...'
-                : !isEditing && selectedGroupId
-                  ? 'Save & Post to Group'
-                  : 'Save Split'}
+                : isEditingGroupExpense
+                  ? 'Save Changes'
+                  : !isEditing && selectedGroupId
+                    ? 'Save & Post to Group'
+                    : 'Save Split'}
             </span>
           </motion.button>
         </div>

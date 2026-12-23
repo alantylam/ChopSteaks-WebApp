@@ -51,6 +51,7 @@ mock.module('firebase/firestore', () => ({
     calls.getDoc.push(ref);
     const data = getDocResults.get(ref.path);
     return {
+      id: ref.path.split('/').pop(),
       exists: () => data !== undefined,
       data: () => data,
     };
@@ -92,6 +93,7 @@ const {
   addManualMemberToGroup,
   createGroup,
   ensureUserProfile,
+  getReceiptSplit,
   joinGroupByInviteCode,
   leaveGroup,
   removeMemberFromGroup,
@@ -99,6 +101,7 @@ const {
   subscribeUserProfile,
   subscribeUserSplits,
   syncMemberETransferEmailAcrossGroups,
+  updateGroupExpense,
   updateUserProfile,
 } = await import('./firestoreService.ts');
 
@@ -352,6 +355,59 @@ describe('firestoreService', () => {
     assert.deepEqual(calls.batchSet[0].data.shares, { m1: 100 });
     assert.equal(calls.batchUpdate.length, 1);
     assert.equal(calls.batchUpdate[0].ref.path, 'groups/g1');
+  });
+
+  it('updateGroupExpense filters non-positive shares, clamps amountCents, and commits batch', async () => {
+    await updateGroupExpense({
+      groupId: 'g1',
+      expenseId: 'exp_123',
+      description: '  Updated Dinner  ',
+      amountCents: 0,
+      paidByMemberId: 'm2',
+      splitMode: 'exact',
+      shares: { m1: 100.6, m2: 0, m3: -10 },
+    });
+
+    assert.equal(calls.batchCommit, 1);
+    assert.equal(calls.batchUpdate.length, 2);
+    assert.equal(calls.batchUpdate[0].ref.path, 'groups/g1/expenses/exp_123');
+    assert.equal(calls.batchUpdate[0].data.description, 'Updated Dinner');
+    assert.equal(calls.batchUpdate[0].data.amountCents, 1);
+    assert.equal(calls.batchUpdate[0].data.paidByMemberId, 'm2');
+    assert.equal(calls.batchUpdate[0].data.splitMode, 'exact');
+    assert.deepEqual(calls.batchUpdate[0].data.shares, { m1: 101 });
+    assert.equal(calls.batchUpdate[1].ref.path, 'groups/g1');
+  });
+
+  it('getReceiptSplit returns mapped split when found and null when missing', async () => {
+    getDocResults.set('splits/spl_1', {
+      ownerUid: 'u2',
+      title: 'Shared Steakhouse',
+      currency: 'C$',
+      status: 'open',
+      participants: [{ id: 'm1', name: 'Alan', colorIndex: 0, linkedMemberId: 'm1' }],
+      items: [],
+      taxCents: 120,
+      tipCents: 300,
+      feesCents: 50,
+      tipPercent: 18,
+      paidById: 'm1',
+      totalCents: 2470,
+      groupId: 'g1',
+      createdAt: { toMillis: () => 1000 },
+      updatedAt: { toMillis: () => 2000 },
+    });
+
+    const found = await getReceiptSplit('spl_1');
+    assert.ok(found);
+    assert.equal(found.id, 'spl_1');
+    assert.equal(found.ownerUid, 'u2');
+    assert.equal(found.title, 'Shared Steakhouse');
+    assert.equal(found.feesCents, 50);
+    assert.equal(found.groupId, 'g1');
+
+    const missing = await getReceiptSplit('spl_missing');
+    assert.equal(missing, null);
   });
 
   it('updateUserProfile skips blank billDisplayName and includes valid updates', async () => {

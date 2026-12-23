@@ -13,6 +13,7 @@ import { auth } from './lib/firebase';
 import {
   deleteReceiptSplit,
   ensureUserProfile,
+  getReceiptSplit,
   subscribeUserGroups,
   subscribeUserProfile,
   subscribeUserSplits,
@@ -23,6 +24,7 @@ import {
   getActiveMainTab,
   type AppRoute,
   type ExpenseGroup,
+  type GroupExpense,
   type ReceiptSplit,
   type UserProfile,
 } from './types/chopsteaks';
@@ -45,6 +47,7 @@ function ChopSteaksApp() {
   const [dataLoading, setDataLoading] = useState(true);
 
   const [route, setRoute] = useState<AppRoute>({ view: 'home' });
+  const [loadedLinkedSplit, setLoadedLinkedSplit] = useState<ReceiptSplit | null>(null);
   const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
   const [pendingDeleteSplit, setPendingDeleteSplit] = useState<ReceiptSplit | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -68,6 +71,7 @@ function ChopSteaksApp() {
         setProfile(null);
         setSplits([]);
         setGroups([]);
+        setLoadedLinkedSplit(null);
         setDataLoading(false);
         setRoute({ view: 'home' });
       }
@@ -133,6 +137,13 @@ function ChopSteaksApp() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
+  // Clear cached linked split when leaving quick-split view
+  useEffect(() => {
+    if (route.view !== 'quick-split') {
+      setLoadedLinkedSplit(null);
+    }
+  }, [route.view]);
+
   // Resolve current group or editing split
   const activeGroup = useMemo(() => {
     if (route.view !== 'group-detail') return null;
@@ -141,8 +152,66 @@ function ChopSteaksApp() {
 
   const editingSplit = useMemo(() => {
     if (route.view !== 'quick-split' || !route.splitId) return undefined;
-    return splits.find((s) => s.id === route.splitId);
-  }, [route, splits]);
+    return (
+      splits.find((s) => s.id === route.splitId) ||
+      (loadedLinkedSplit?.id === route.splitId ? loadedLinkedSplit : undefined)
+    );
+  }, [route, splits, loadedLinkedSplit]);
+
+  const handleEditGroupExpense = useCallback(
+    async (groupId: string, expense: GroupExpense) => {
+      if (expense.linkedSplitId) {
+        const localSplit = splits.find((s) => s.id === expense.linkedSplitId);
+        if (localSplit) {
+          setLoadedLinkedSplit(null);
+          setRoute({
+            view: 'quick-split',
+            splitId: localSplit.id,
+            preselectedGroupId: groupId,
+            editingGroupExpense: expense,
+          });
+          return;
+        }
+        try {
+          const fetched = await getReceiptSplit(expense.linkedSplitId);
+          if (fetched) {
+            setLoadedLinkedSplit(fetched);
+            setRoute({
+              view: 'quick-split',
+              splitId: fetched.id,
+              preselectedGroupId: groupId,
+              editingGroupExpense: expense,
+            });
+            return;
+          }
+          setLoadedLinkedSplit(null);
+          showToast('Original receipt details were deleted; editing as a quick expense.');
+          setRoute({
+            view: 'quick-split',
+            preselectedGroupId: groupId,
+            initialEntryMode: 'quick',
+            editingGroupExpense: expense,
+          });
+        } catch (err) {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : 'Could not load the linked receipt split.',
+          );
+        }
+        return;
+      }
+
+      setLoadedLinkedSplit(null);
+      setRoute({
+        view: 'quick-split',
+        preselectedGroupId: groupId,
+        initialEntryMode: 'quick',
+        editingGroupExpense: expense,
+      });
+    },
+    [splits, showToast],
+  );
 
   // If the user leaves/deletes the active group, return to Groups tab
   useEffect(() => {
@@ -249,7 +318,7 @@ function ChopSteaksApp() {
     route.view === 'group-detail'
       ? `group-${route.groupId}`
       : route.view === 'quick-split'
-        ? `split-${route.splitId || 'new'}`
+        ? `split-${route.editingGroupExpense?.id || route.splitId || 'new'}`
         : route.view;
 
   return (
@@ -384,9 +453,14 @@ function ChopSteaksApp() {
 
               {route.view === 'quick-split' && (
                 <QuickSplitScreen
-                  key={route.splitId || `new_${route.preselectedGroupId || 'personal'}`}
+                  key={
+                    route.editingGroupExpense?.id ||
+                    route.splitId ||
+                    `new_${route.preselectedGroupId || 'personal'}`
+                  }
                   profile={profile}
                   existingSplit={editingSplit}
+                  editingGroupExpense={route.editingGroupExpense}
                   groups={groups}
                   autoScan={route.autoScan}
                   preselectedGroupId={route.preselectedGroupId}
@@ -399,7 +473,10 @@ function ChopSteaksApp() {
                     }
                   }}
                   onSaved={(splitId, postedGroupId) => {
-                    if (postedGroupId) {
+                    if (route.editingGroupExpense && postedGroupId) {
+                      showToast('Group expense updated.');
+                      setRoute({ view: 'group-detail', groupId: postedGroupId });
+                    } else if (postedGroupId) {
                       showToast(
                         splitId
                           ? 'Split saved and posted to group ledger.'
@@ -439,6 +516,7 @@ function ChopSteaksApp() {
                       preselectedGroupId: groupId,
                     })
                   }
+                  onEditExpense={handleEditGroupExpense}
                   onOpenSettings={() => setRoute({ view: 'settings' })}
                   onToast={showToast}
                 />

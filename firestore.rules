@@ -124,7 +124,6 @@ service cloud.firestore {
         'updatedAt'
       ])
       && isValidId(data.ownerUid)
-      && data.ownerUid == request.auth.uid
       && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
       && isValidCurrency(data.currency)
       && data.status is string && data.status in ['open', 'settled']
@@ -218,7 +217,6 @@ service cloud.firestore {
       && data.splitMode is string && data.splitMode in ['equal', 'exact', 'percent', 'itemized', 'settlement']
       && data.shares is map && data.shares.size() >= 1 && data.shares.size() <= 30
       && isValidId(data.createdByUid)
-      && data.createdByUid == request.auth.uid
       && data.linkedSplitId is string && data.linkedSplitId.size() <= 128
       && (data.linkedSplitId == '' || isValidId(data.linkedSplitId))
       && data.createdAt is timestamp;
@@ -238,6 +236,13 @@ service cloud.firestore {
     function isGroupMember(groupId) {
       return exists(/databases/$(database)/documents/groups/$(groupId))
         && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids;
+    }
+
+    function isSplitGroupMember(data) {
+      return data.groupId is string
+        && data.groupId != ''
+        && isValidId(data.groupId)
+        && isGroupMember(data.groupId);
     }
 
     // =========================================================================
@@ -276,12 +281,12 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 2. Receipt Splits (/splits/{splitId}) - Owner Scoped
+    // 2. Receipt Splits (/splits/{splitId}) - Owner Scoped + Group-Linked Edit
     // =========================================================================
     match /splits/{splitId} {
       allow get: if isVerifiedUser()
         && isValidId(splitId)
-        && existing().ownerUid == request.auth.uid;
+        && (existing().ownerUid == request.auth.uid || isSplitGroupMember(existing()));
 
       allow list: if isVerifiedUser()
         && existing().ownerUid == request.auth.uid;
@@ -289,6 +294,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidId(splitId)
         && isValidSplit(incoming())
+        && incoming().ownerUid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (incoming().groupId == '' || isGroupMember(incoming().groupId));
@@ -296,30 +302,53 @@ service cloud.firestore {
       allow update: if isVerifiedUser()
         && isValidId(splitId)
         && isValidSplit(incoming())
-        && existing().ownerUid == request.auth.uid
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (incoming().groupId == '' || incoming().groupId == existing().groupId || isGroupMember(incoming().groupId))
         && (
-          // Action A: Toggle open/settled status
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          // Action B: Full split edit
-          || incoming().diff(existing()).affectedKeys().hasOnly([
-            'title',
-            'currency',
-            'status',
-            'participants',
-            'items',
-            'taxCents',
-            'tipCents',
-            'feesCents',
-            'tipPercent',
-            'paidById',
-            'totalCents',
-            'groupId',
-            'updatedAt'
-          ])
+          (
+            existing().ownerUid == request.auth.uid
+            && (incoming().groupId == '' || incoming().groupId == existing().groupId || isGroupMember(incoming().groupId))
+            && (
+              // Action A: Toggle open/settled status
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              // Action B: Full split edit
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'title',
+                'currency',
+                'status',
+                'participants',
+                'items',
+                'taxCents',
+                'tipCents',
+                'feesCents',
+                'tipPercent',
+                'paidById',
+                'totalCents',
+                'groupId',
+                'updatedAt'
+              ])
+            )
+          )
+          || (
+            isSplitGroupMember(existing())
+            && incoming().groupId == existing().groupId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'currency',
+              'status',
+              'participants',
+              'items',
+              'taxCents',
+              'tipCents',
+              'feesCents',
+              'tipPercent',
+              'paidById',
+              'totalCents',
+              'groupId',
+              'updatedAt'
+            ])
+          )
         );
 
       allow delete: if isVerifiedUser()
@@ -438,10 +467,28 @@ service cloud.firestore {
           && isValidId(groupId)
           && isValidId(expenseId)
           && isValidExpense(incoming(), groupId)
+          && incoming().createdByUid == request.auth.uid
           && incoming().createdAt == request.time
           && isGroupMember(groupId);
 
-        allow update: if false;
+        allow update: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(expenseId)
+          && isGroupMember(groupId)
+          && isValidExpense(incoming(), groupId)
+          && existing().isSettlement == false
+          && incoming().isSettlement == false
+          && incoming().groupId == existing().groupId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().linkedSplitId == existing().linkedSplitId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'description',
+            'amountCents',
+            'paidByMemberId',
+            'splitMode',
+            'shares'
+          ]);
 
         allow delete: if isVerifiedUser()
           && isValidId(groupId)

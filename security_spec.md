@@ -2,7 +2,7 @@
 
 ## 1. Data Invariants
 1. **PII Isolation**: `/users/{userId}` stores email and display preferences; only the verified owner (`request.auth.uid == userId`) can read or mutate it.
-2. **Owner-Scoped Splits**: `/splits/{splitId}` documents are strictly private to `ownerUid == request.auth.uid`. `ownerUid` and `createdAt` are immutable after creation.
+2. **Owner-Scoped Personal Splits & Group-Editable Linked Splits**: Personal `/splits/{splitId}` documents (`groupId == ''`) are strictly private to `ownerUid == request.auth.uid`. Group-linked splits (`groupId != ''`) may be read (`get`) and edited (`update`) by verified members of that group, with `ownerUid`, `groupId`, and `createdAt` immutable and `delete` restricted to `ownerUid`.
 3. **Master Gate on Group Expenses**: `/groups/{groupId}/expenses/{expenseId}` access is derived synchronously from `get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids`. Leaving or being removed from a group immediately revokes all subcollection access.
 4. **Invite Code Lookup Without Scraping**: `/inviteCodes/{code}` permits single-document `get` by exact uppercase alphanumeric code (6–10 chars), forbids `list`, stores zero PII, and requires atomic creation alongside its parent group (`existsAfter`).
 5. **Strict Action-Based Group Updates**: Non-members may only perform the `Join` action (appending strictly themselves to `memberUids` and `members` while a valid invite code exists). Members may add manual members or leave (transferring ownership if they are `ownerUid`). Only `ownerUid` may rename, remove members from, or delete the group.
@@ -19,5 +19,5 @@
 8. **Hijack Group Ownership on Join**: User B joins `/groups/g1` while also changing `ownerUid` to `"userB"`. Expected: `PERMISSION_DENIED`.
 9. **Evict Existing Member on Join**: User B joins `/groups/g1` while dropping User A from `memberUids`. Expected: `PERMISSION_DENIED`.
 10. **Non-Member Expense Read/Write**: User C (not in `g1.memberUids`) reads or creates `/groups/g1/expenses/e1`. Expected: `PERMISSION_DENIED`.
-11. **Mutate Immutable Ledger Entry**: Group member attempts `update` on `/groups/g1/expenses/e1`. Expected: `PERMISSION_DENIED`.
+11. **Mutate Settlement or Immutable Expense Fields**: Group member attempts `update` on a settlement entry (`isSettlement: true`) or mutates immutable fields (`createdByUid`, `createdAt`, `linkedSplitId`, `isSettlement`) on `/groups/g1/expenses/e1`. Expected: `PERMISSION_DENIED`.
 12. **Unverified Email Token Write**: User with `email_verified: false` attempts to create a group or split. Expected: `PERMISSION_DENIED`.
