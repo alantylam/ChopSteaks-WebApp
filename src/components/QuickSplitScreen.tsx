@@ -43,6 +43,7 @@ import {
   formatTipPercent,
   generateId,
   hashToColorIndex,
+  isCurrentUserParticipant,
   normalizeTipPercent,
   parseCurrencyToCents,
   parseTipPercentInput,
@@ -52,11 +53,13 @@ import {
 import { scanReceiptImage } from '../lib/receiptScanner';
 import {
   addGroupExpense,
+  deleteGroupExpense,
+  deleteReceiptSplit,
   saveReceiptSplit,
   updateGroupExpense,
 } from '../lib/firestoreService';
 import { AvatarBadge } from './AvatarBadge';
-import { APPLE_SPRING } from './MotionPrimitives';
+import { APPLE_SPRING, AppleModal } from './MotionPrimitives';
 
 interface QuickSplitScreenProps {
   profile: UserProfile;
@@ -68,6 +71,7 @@ interface QuickSplitScreenProps {
   initialEntryMode?: 'itemized' | 'quick';
   onBack: () => void;
   onSaved: (splitId: string, postedGroupId?: string) => void;
+  onDeleted?: (deletedTitle: string, groupId?: string) => void;
   onToast: (message: string) => void;
 }
 
@@ -81,10 +85,14 @@ export function QuickSplitScreen({
   initialEntryMode,
   onBack,
   onSaved,
+  onDeleted,
   onToast,
 }: QuickSplitScreenProps) {
   const isEditingGroupExpense = Boolean(editingGroupExpense);
   const isEditing = Boolean(existingSplit || editingGroupExpense);
+  const canDelete = Boolean(
+    editingGroupExpense || (existingSplit && existingSplit.ownerUid === profile.uid),
+  );
 
   // Initialize from existing split, preselected group, or user defaults
   const initialGroup = useMemo(() => {
@@ -241,6 +249,8 @@ export function QuickSplitScreen({
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -426,6 +436,11 @@ export function QuickSplitScreen({
   };
 
   const handleRemovePerson = (pid: string) => {
+    const target = participants.find((p) => p.id === pid);
+    if (target && isCurrentUserParticipant(target, profile.uid, selectedGroup?.members)) {
+      onToast("You can't remove yourself from a split.");
+      return;
+    }
     if (participants.length <= 1) {
       onToast('At least one person is required.');
       return;
@@ -763,6 +778,47 @@ export function QuickSplitScreen({
 
   const isQuickMode = entryMode === 'quick' && Boolean(selectedGroup) && !existingSplit;
 
+  const deleteTargetTitle =
+    title.trim() ||
+    existingSplit?.title ||
+    editingGroupExpense?.description ||
+    (isEditingGroupExpense ? 'this expense' : 'this split');
+
+  const handleConfirmDelete = async () => {
+    if (!canDelete || deleting) return;
+    setDeleting(true);
+    setSaveError(null);
+    try {
+      if (editingGroupExpense) {
+        await deleteGroupExpense(editingGroupExpense.groupId, editingGroupExpense.id);
+        if (existingSplit && existingSplit.ownerUid === profile.uid) {
+          await deleteReceiptSplit(existingSplit.id);
+        }
+      } else if (existingSplit) {
+        await deleteReceiptSplit(existingSplit.id);
+      }
+      setConfirmDeleteOpen(false);
+      if (onDeleted) {
+        onDeleted(deleteTargetTitle, editingGroupExpense?.groupId || preselectedGroupId);
+      } else {
+        onToast(`Deleted "${deleteTargetTitle}".`);
+        onBack();
+      }
+    } catch (err) {
+      setConfirmDeleteOpen(false);
+      const message =
+        err instanceof Error
+          ? err.message
+          : isEditingGroupExpense
+            ? 'Could not delete group expense.'
+            : 'Could not delete split.';
+      setSaveError(message);
+      onToast(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const activeParticipantObj = participants.find((p) => p.id === activeClaimer) || null;
   const activeColorToken = activeParticipantObj
     ? getAvatarColor(activeParticipantObj.colorIndex)
@@ -799,18 +855,33 @@ export function QuickSplitScreen({
           </div>
         </div>
 
-        {!isQuickMode && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={handleShareBreakdown}
-            disabled={items.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
-          >
-            <Share2 className="w-4 h-4" />
-            Share
-          </motion.button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(true)}
+              disabled={saving || deleting}
+              aria-label={isEditingGroupExpense ? 'Delete group expense' : 'Delete receipt split'}
+              title={isEditingGroupExpense ? 'Delete Expense' : 'Delete Split'}
+              className="w-10 h-10 rounded-full cupertino-card inline-flex items-center justify-center text-[#78716C] dark:text-[#A8A29E] hover:text-[#D96B52] dark:hover:text-[#F09A84] hover:border-[#D96B52]/30 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+
+          {!isQuickMode && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={handleShareBreakdown}
+              disabled={items.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
+            >
+              <Share2 className="w-4 h-4" />
+              Share
+            </motion.button>
+          )}
+        </div>
       </header>
 
       {/* Top-level Entry Mode Switcher (when adding a group expense) */}
@@ -1382,6 +1453,7 @@ export function QuickSplitScreen({
             const token = getAvatarColor(p.colorIndex);
             const selected = activeClaimer === p.id;
             const liveTotal = personTotalsMap.get(p.id) ?? 0;
+            const isSelf = isCurrentUserParticipant(p, profile.uid, selectedGroup?.members);
 
             return (
               <div
@@ -1406,7 +1478,7 @@ export function QuickSplitScreen({
                   </span>
                 </button>
 
-                {selected && participants.length > 1 && (
+                {selected && participants.length > 1 && !isSelf && (
                   <button
                     type="button"
                     aria-label={`Remove ${p.name}`}
@@ -1938,6 +2010,45 @@ export function QuickSplitScreen({
       </section>
         </>
       )}
+
+      {/* Delete Split / Group Expense Confirmation Modal */}
+      <AppleModal
+        open={confirmDeleteOpen}
+        onClose={() => {
+          if (!deleting) setConfirmDeleteOpen(false);
+        }}
+        maxWidthClass="sm:max-w-sm"
+      >
+        <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+          Delete &ldquo;{deleteTargetTitle}&rdquo;?
+        </h2>
+        <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
+          {isEditingGroupExpense && existingSplit && existingSplit.ownerUid === profile.uid
+            ? 'This permanently removes this expense from the group ledger and deletes its linked receipt split.'
+            : isEditingGroupExpense
+              ? 'This permanently removes this expense from the group ledger.'
+              : 'This permanently removes this receipt split from your history.'}
+        </p>
+        <div className="grid grid-cols-2 gap-2.5 mt-6">
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={() => setConfirmDeleteOpen(false)}
+            className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={handleConfirmDelete}
+            className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#D96B52] hover:bg-[#C65A42] text-white text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>{deleting ? 'Deleting...' : 'Delete'}</span>
+          </button>
+        </div>
+      </AppleModal>
     </div>
   );
 }
