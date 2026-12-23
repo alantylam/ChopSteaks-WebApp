@@ -21,6 +21,7 @@ import {
   getFirstName,
   getInitials,
   hashToColorIndex,
+  isCurrentUserParticipant,
   isValidETransferEmail,
   normalizeETransferEmail,
   normalizeTipPercent,
@@ -703,5 +704,43 @@ test('e-Transfer email helpers validate, normalize, and format share summaries',
   );
   assert.doesNotMatch(splitTextNoEmail, /Interac e-Transfer/);
 });
+
+test('isCurrentUserParticipant identifies personal, legacy, and group-linked current user participants', () => {
+  const uid = 'user_1234567890abcdef';
+  const groupMembers = [
+    { id: 'm_me', uid },
+    { id: 'm_friend', uid: 'other_uid_999' },
+  ];
+
+  // Personal participant ID (`u_${uid.slice(0, 14)}`)
+  assert.equal(
+    isCurrentUserParticipant({ id: `u_${uid.slice(0, 14)}`, linkedMemberId: '' }, uid),
+    true,
+  );
+  // Legacy 'me' participant ID
+  assert.equal(isCurrentUserParticipant({ id: 'me', linkedMemberId: '' }, uid), true);
+  // Group member matched by id
+  assert.equal(
+    isCurrentUserParticipant({ id: 'm_me', linkedMemberId: '' }, uid, groupMembers),
+    true,
+  );
+  // Group member matched by linkedMemberId
+  assert.equal(
+    isCurrentUserParticipant({ id: 'p_custom', linkedMemberId: 'm_me' }, uid, groupMembers),
+    true,
+  );
+  // Non-self participants
+  assert.equal(
+    isCurrentUserParticipant({ id: 'p_friend', linkedMemberId: '' }, uid, groupMembers),
+    false,
+  );
+  assert.equal(
+    isCurrentUserParticipant({ id: 'm_friend', linkedMemberId: 'm_friend' }, uid, groupMembers),
+    false,
+  );
+  // Empty uid never matches
+  assert.equal(isCurrentUserParticipant({ id: 'me', linkedMemberId: 'm_me' }, '', groupMembers), false);
+});
+
 
 

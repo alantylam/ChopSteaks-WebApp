@@ -628,3 +628,23 @@ export function deriveQuickExpenseEditState(
 
   return { splitMode, includedIds, exactInputs, percentInputs };
 }
+
+export function isCurrentUserParticipant(
+  participant: Pick<SplitParticipant, 'id' | 'linkedMemberId'>,
+  uid: string,
+  groupMembers?: ReadonlyArray<Pick<GroupMember, 'id' | 'uid'>>,
+): boolean {
+  if (!uid) return false;
+  const selfId = `u_${uid.slice(0, 14)}`;
+  if (participant.id === selfId || participant.id === 'me') {
+    return true;
+  }
+  if (groupMembers && groupMembers.length > 0) {
+    const me = groupMembers.find((m) => m.uid === uid);
+    if (me && (participant.id === me.id || participant.linkedMemberId === me.id)) {
+      return true;
+    }
+  }
+  return false;
+}
+

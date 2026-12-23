@@ -152,5 +152,78 @@ describe('QuickSplitScreen group expense editing', () => {
     assert.match(html, /Steakhouse Dinner/);
     assert.match(html, /Ribeye/);
     assert.match(html, /Save Changes/);
+    assert.match(html, /aria-label="Delete group expense"/);
+  });
+
+  it('renders Delete group expense button in quick edit mode', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile(),
+        editingGroupExpense: makeExpense(),
+        groups: [makeGroup()],
+        preselectedGroupId: 'g1',
+        initialEntryMode: 'quick',
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+
+    assert.match(html, /aria-label="Delete group expense"/);
+  });
+
+  it('renders Delete receipt split button when editing an owned personal split', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        existingSplit: makeSplit({ ownerUid: 'u1', groupId: '' }),
+        groups: [],
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+
+    assert.match(html, /Edit Receipt Split/);
+    assert.match(html, /aria-label="Delete receipt split"/);
+  });
+
+  it('hides Delete button for new splits, new group expenses, and non-owner splits without group expense context', () => {
+    const newPersonalHtml = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        groups: [makeGroup()],
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+    assert.doesNotMatch(newPersonalHtml, /aria-label="Delete (receipt split|group expense)"/);
+
+    const newGroupHtml = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        groups: [makeGroup()],
+        preselectedGroupId: 'g1',
+        initialEntryMode: 'quick',
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+    assert.doesNotMatch(newGroupHtml, /aria-label="Delete (receipt split|group expense)"/);
+
+    const nonOwnerSplitHtml = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        existingSplit: makeSplit({ ownerUid: 'u2', groupId: '' }),
+        groups: [],
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+    assert.doesNotMatch(nonOwnerSplitHtml, /aria-label="Delete (receipt split|group expense)"/);
   });
 });
+

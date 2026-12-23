@@ -489,6 +489,14 @@ function ChopSteaksApp() {
                       setRoute({ view: 'home' });
                     }
                   }}
+                  onDeleted={(deletedTitle, groupId) => {
+                    showToast(`Deleted "${deletedTitle}".`);
+                    if (groupId) {
+                      setRoute({ view: 'group-detail', groupId });
+                    } else {
+                      setRoute({ view: 'home' });
+                    }
+                  }}
                   onToast={showToast}
                 />
               )}
