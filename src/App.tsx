@@ -19,11 +19,12 @@ import {
   toggleSplitStatus,
 } from './lib/firestoreService';
 import { hashToColorIndex } from './lib/math';
-import type {
-  AppRoute,
-  ExpenseGroup,
-  ReceiptSplit,
-  UserProfile,
+import {
+  getActiveMainTab,
+  type AppRoute,
+  type ExpenseGroup,
+  type ReceiptSplit,
+  type UserProfile,
 } from './types/chopsteaks';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AvatarBadge } from './components/AvatarBadge';
@@ -211,12 +212,7 @@ function ChopSteaksApp() {
     );
   }
 
-  const activeMainTab: 'home' | 'groups' | 'settings' =
-    route.view === 'groups' || route.view === 'group-detail'
-      ? 'groups'
-      : route.view === 'settings'
-        ? 'settings'
-        : 'home';
+  const activeMainTab = getActiveMainTab(route);
 
   const navItems = [
     { id: 'home' as const, label: 'Home', icon: HomeIcon },

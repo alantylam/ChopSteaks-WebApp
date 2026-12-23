@@ -255,3 +255,19 @@ export type AppRoute =
       initialEntryMode?: 'itemized' | 'quick';
     }
   | { view: 'settings' };
+
+export type MainNavTab = 'home' | 'groups' | 'settings';
+
+export function getActiveMainTab(route: AppRoute): MainNavTab {
+  if (
+    route.view === 'groups' ||
+    route.view === 'group-detail' ||
+    (route.view === 'quick-split' && Boolean(route.preselectedGroupId))
+  ) {
+    return 'groups';
+  }
+  if (route.view === 'settings') {
+    return 'settings';
+  }
+  return 'home';
+}
