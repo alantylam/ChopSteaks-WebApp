@@ -23,6 +23,7 @@ const firebaseState = (globalThis.__chopsteaksMockFirebase ??= {
       }),
     );
   },
+  signOutUser: async () => {},
 });
 
 mock.module('./firebase', () => firebaseState);

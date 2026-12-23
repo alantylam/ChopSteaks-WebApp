@@ -8,6 +8,8 @@ import {
   centsToInputString,
   computeExactAllocation,
   computeGroupBalances,
+  computeGroupExpenseStatuses,
+  computeLinkedSplitStatuses,
   computePercentAllocation,
   computeSplitBreakdown,
   computeSplitSettlementSummary,
@@ -853,4 +855,182 @@ test('toggleParticipantSettlement auto-settles when last debtor pays, reopens wh
     paidById: 'p1',
   });
   assert.deepEqual(reopenedResult, { settledParticipantIds: ['p3'], status: 'open' });
+});
+
+test('computeGroupExpenseStatuses derives open/settled accurately across single, multi-cycle, partial, sub-debt, self-only, and descending order cases', () => {
+  const members2 = [{ id: 'm1' }, { id: 'm2' }];
+  const makeExp = (overrides) => ({
+    id: 'e1',
+    groupId: 'g1',
+    description: 'Expense',
+    amountCents: 1000,
+    paidByMemberId: 'm1',
+    isSettlement: false,
+    splitMode: 'equal',
+    shares: { m1: 500, m2: 500 },
+    createdByUid: 'u1',
+    linkedSplitId: '',
+    createdAtMs: 1000,
+    ...overrides,
+  });
+
+  // Unsettled single expense
+  const singleOpen = computeGroupExpenseStatuses(members2, [makeExp({ id: 'e1' })]);
+  assert.equal(singleOpen.get('e1'), 'open');
+
+  // Settled single expense after settlement
+  const e1 = makeExp({ id: 'e1', createdAtMs: 1000 });
+  const s1 = makeExp({
+    id: 's1',
+    paidByMemberId: 'm2',
+    amountCents: 500,
+    isSettlement: true,
+    splitMode: 'settlement',
+    shares: { m1: 500 },
+    createdAtMs: 2000,
+  });
+  assert.equal(computeGroupExpenseStatuses(members2, [e1, s1]).get('e1'), 'settled');
+
+  // Multi-cycle: e1 settled, then e2 added later -> e1 stays settled, e2 is open
+  const e2 = makeExp({ id: 'e2', createdAtMs: 3000 });
+  const multiAsc = computeGroupExpenseStatuses(members2, [e1, s1, e2]);
+  assert.equal(multiAsc.get('e1'), 'settled');
+  assert.equal(multiAsc.get('e2'), 'open');
+
+  // Descending order (as returned by Firestore orderBy createdAt desc) matches ascending
+  const multiDesc = computeGroupExpenseStatuses(members2, [e2, s1, e1]);
+  assert.equal(multiDesc.get('e1'), 'settled');
+  assert.equal(multiDesc.get('e2'), 'open');
+
+  // Deleting settlement reverts prior expenses back to open
+  const reverted = computeGroupExpenseStatuses(members2, [e1, e2]);
+  assert.equal(reverted.get('e1'), 'open');
+  assert.equal(reverted.get('e2'), 'open');
+
+  // Self-only expense is immediately settled
+  const selfOnly = computeGroupExpenseStatuses(members2, [
+    makeExp({ id: 'self', amountCents: 1200, paidByMemberId: 'm1', shares: { m1: 1200 } }),
+  ]);
+  assert.equal(selfOnly.get('self'), 'settled');
+
+  // Partial settlement in 3-person group stays open until all involved members settle
+  const members3 = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+  const e3 = makeExp({
+    id: 'e3',
+    amountCents: 3000,
+    paidByMemberId: 'm1',
+    shares: { m1: 1000, m2: 1000, m3: 1000 },
+    createdAtMs: 1000,
+  });
+  const s3a = makeExp({
+    id: 's3a',
+    amountCents: 1000,
+    paidByMemberId: 'm2',
+    isSettlement: true,
+    splitMode: 'settlement',
+    shares: { m1: 1000 },
+    createdAtMs: 2000,
+  });
+  const s3b = makeExp({
+    id: 's3b',
+    amountCents: 1000,
+    paidByMemberId: 'm3',
+    isSettlement: true,
+    splitMode: 'settlement',
+    shares: { m1: 1000 },
+    createdAtMs: 3000,
+  });
+  assert.equal(computeGroupExpenseStatuses(members3, [e3, s3a]).get('e3'), 'open');
+  assert.equal(computeGroupExpenseStatuses(members3, [e3, s3a, s3b]).get('e3'), 'settled');
+
+  // Independent sub-debts in 4-person group: A/B settled, C/D still open
+  const members4 = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const eAB = makeExp({
+    id: 'eAB',
+    amountCents: 2000,
+    paidByMemberId: 'a',
+    shares: { a: 1000, b: 1000 },
+    createdAtMs: 1000,
+  });
+  const eCD = makeExp({
+    id: 'eCD',
+    amountCents: 4000,
+    paidByMemberId: 'c',
+    shares: { c: 2000, d: 2000 },
+    createdAtMs: 1500,
+  });
+  const sAB = makeExp({
+    id: 'sAB',
+    amountCents: 1000,
+    paidByMemberId: 'b',
+    isSettlement: true,
+    splitMode: 'settlement',
+    shares: { a: 1000 },
+    createdAtMs: 2000,
+  });
+  const subDebts = computeGroupExpenseStatuses(members4, [eAB, eCD, sAB]);
+  assert.equal(subDebts.get('eAB'), 'settled');
+  assert.equal(subDebts.get('eCD'), 'open');
+});
+
+test('computeLinkedSplitStatuses maps linkedSplitId to derived status and omits unloaded/deleted expenses', () => {
+  const groups = [
+    { id: 'g1', members: [{ id: 'm1' }, { id: 'm2' }] },
+    { id: 'g2', members: [{ id: 'm3' }, { id: 'm4' }] },
+  ];
+  const splits = [
+    { id: 'spl_personal', groupId: '' },
+    { id: 'spl_settled', groupId: 'g1' },
+    { id: 'spl_open', groupId: 'g1' },
+    { id: 'spl_deleted_exp', groupId: 'g1' },
+    { id: 'spl_unloaded_grp', groupId: 'g2' },
+  ];
+  const groupExpensesByGroupId = {
+    g1: [
+      {
+        id: 'e_open',
+        groupId: 'g1',
+        description: 'Brunch',
+        amountCents: 2000,
+        paidByMemberId: 'm1',
+        isSettlement: false,
+        splitMode: 'itemized',
+        shares: { m1: 1000, m2: 1000 },
+        createdByUid: 'u1',
+        linkedSplitId: 'spl_open',
+        createdAtMs: 3000,
+      },
+      {
+        id: 's1',
+        groupId: 'g1',
+        description: 'Settlement',
+        amountCents: 500,
+        paidByMemberId: 'm2',
+        isSettlement: true,
+        splitMode: 'settlement',
+        shares: { m1: 500 },
+        createdByUid: 'u2',
+        linkedSplitId: '',
+        createdAtMs: 2000,
+      },
+      {
+        id: 'e_settled',
+        groupId: 'g1',
+        description: 'Dinner',
+        amountCents: 1000,
+        paidByMemberId: 'm1',
+        isSettlement: false,
+        splitMode: 'itemized',
+        shares: { m1: 500, m2: 500 },
+        createdByUid: 'u1',
+        linkedSplitId: 'spl_settled',
+        createdAtMs: 1000,
+      },
+    ],
+  };
+
+  assert.deepEqual(computeLinkedSplitStatuses(splits, groups, groupExpensesByGroupId), {
+    spl_settled: 'settled',
+    spl_open: 'open',
+  });
 });

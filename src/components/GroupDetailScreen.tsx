@@ -28,6 +28,7 @@ import type {
 } from '../types/chopsteaks';
 import {
   computeGroupBalances,
+  computeGroupExpenseStatuses,
   formatCents,
   formatGroupSettleUpText,
   formatRelativeTime,
@@ -48,6 +49,7 @@ import { APPLE_EASE, APPLE_SPRING, AppleModal, TiltHeroCard } from './MotionPrim
 interface GroupDetailScreenProps {
   profile: UserProfile;
   group: ExpenseGroup;
+  initialExpenses?: GroupExpense[];
   onBack: () => void;
   onScanForGroup: (groupId: string) => void;
   onEditExpense: (groupId: string, expense: GroupExpense) => void | Promise<void>;
@@ -82,6 +84,7 @@ const TAB_SLIDE_TRANSITION = {
 export function GroupDetailScreen({
   profile,
   group,
+  initialExpenses,
   onBack,
   onScanForGroup,
   onEditExpense,
@@ -92,8 +95,8 @@ export function GroupDetailScreen({
     'expenses',
     0,
   ]);
-  const [expenses, setExpenses] = useState<GroupExpense[]>([]);
-  const [loadingExpenses, setLoadingExpenses] = useState(true);
+  const [expenses, setExpenses] = useState<GroupExpense[]>(() => initialExpenses ?? []);
+  const [loadingExpenses, setLoadingExpenses] = useState(() => initialExpenses === undefined);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedEmailKey, setCopiedEmailKey] = useState<string | null>(null);
   const [openingExpenseId, setOpeningExpenseId] = useState<string | null>(null);
@@ -172,6 +175,11 @@ export function GroupDetailScreen({
   );
 
   const transfers = useMemo(() => simplifyDebts(balances), [balances]);
+
+  const expenseStatuses = useMemo(
+    () => computeGroupExpenseStatuses(group.members, expenses),
+    [group.members, expenses],
+  );
 
   const memberById = useMemo(() => {
     const map = new Map(group.members.map((m) => [m.id, m]));
@@ -572,6 +580,7 @@ export function GroupDetailScreen({
                     const splitCount = Object.keys(exp.shares || {}).length;
                     const isOpening = openingExpenseId === exp.id;
                     const canEdit = !exp.isSettlement;
+                    const isSettled = !exp.isSettlement && expenseStatuses.get(exp.id) === 'settled';
                     return (
                       <div
                         key={exp.id}
@@ -628,15 +637,29 @@ export function GroupDetailScreen({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span
-                            className={`font-money text-sm sm:text-base font-bold ${
-                              exp.isSettlement
-                                ? 'text-[#2D7A5E] dark:text-emerald-300'
-                                : 'text-[#1C1917] dark:text-[#F5F5F4]'
-                            }`}
-                          >
-                            {formatCents(exp.amountCents, group.currency)}
-                          </span>
+                          <div className="text-right">
+                            <span
+                              className={`block font-money text-sm sm:text-base font-bold ${
+                                exp.isSettlement
+                                  ? 'text-[#2D7A5E] dark:text-emerald-300'
+                                  : 'text-[#1C1917] dark:text-[#F5F5F4]'
+                              }`}
+                            >
+                              {formatCents(exp.amountCents, group.currency)}
+                            </span>
+                            {!exp.isSettlement && (
+                              <span
+                                data-expense-status={isSettled ? 'settled' : 'open'}
+                                className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  isSettled
+                                    ? 'bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300'
+                                    : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                                }`}
+                              >
+                                {isSettled ? 'Settled' : 'Pending'}
+                              </span>
+                            )}
+                          </div>
                           {canEdit && (
                             <span
                               className="w-6 h-6 inline-flex items-center justify-center text-[#A8A29E]"

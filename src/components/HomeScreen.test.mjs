@@ -141,5 +141,46 @@ describe('HomeScreen Recent Splits badges', () => {
     assert.match(html, /1\/2 paid/);
     assert.match(html, /<button[^>]*>Pending<\/button>/);
   });
+
+  it('overrides group-linked split status and hero summary using groupSplitStatuses', () => {
+    const html = renderHome(
+      [
+        makeSplit({
+          id: 'spl_g_synced',
+          title: 'Whistler Dinner',
+          groupId: 'g1',
+          status: 'open',
+          totalCents: 6500,
+        }),
+      ],
+      { groupSplitStatuses: { spl_g_synced: 'settled' } },
+    );
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
+    assert.match(html, /0 open/);
+    assert.match(html, /C\$0\.00/);
+    assert.match(html, /1 settled/);
+  });
+
+  it('ignores groupSplitStatuses for standalone quick splits', () => {
+    const html = renderHome(
+      [
+        makeSplit({
+          id: 'spl_q_ignore',
+          title: 'Coffee Run',
+          groupId: '',
+          status: 'open',
+          totalCents: 1200,
+        }),
+      ],
+      { groupSplitStatuses: { spl_q_ignore: 'settled' } },
+    );
+
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.match(html, /<button[^>]*>Pending<\/button>/);
+    assert.match(html, /1 open/);
+    assert.match(html, /C\$12\.00/);
+  });
 });
 

@@ -289,6 +289,123 @@ export function computeGroupBalances(
   return { totalSpendCents, balances };
 }
 
+export function computeGroupExpenseStatuses(
+  members: ReadonlyArray<Pick<GroupMember, 'id'>>,
+  expenses: ReadonlyArray<GroupExpense>,
+): Map<string, 'open' | 'settled'> {
+  const netMap = new Map<string, number>();
+  members.forEach((m) => netMap.set(m.id, 0));
+
+  const sorted = [...expenses].sort((a, b) => {
+    if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs - b.createdAtMs;
+    const settlementDiff = Number(a.isSettlement) - Number(b.isSettlement);
+    if (settlementDiff !== 0) return settlementDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const statuses = new Map<string, 'open' | 'settled'>();
+  const pending: Array<{ id: string; involvedIds: string[] }> = [];
+
+  for (const exp of sorted) {
+    if (netMap.has(exp.paidByMemberId)) {
+      netMap.set(exp.paidByMemberId, (netMap.get(exp.paidByMemberId) ?? 0) + exp.amountCents);
+    }
+    for (const [memberId, shareCents] of Object.entries(exp.shares || {})) {
+      if (netMap.has(memberId)) {
+        netMap.set(memberId, (netMap.get(memberId) ?? 0) - Math.round(shareCents));
+      }
+    }
+
+    if (!exp.isSettlement) {
+      const involvedSet = new Set<string>();
+      if (netMap.has(exp.paidByMemberId)) {
+        involvedSet.add(exp.paidByMemberId);
+      }
+      for (const [memberId, shareCents] of Object.entries(exp.shares || {})) {
+        if (Math.round(shareCents) > 0 && netMap.has(memberId)) {
+          involvedSet.add(memberId);
+        }
+      }
+      pending.push({ id: exp.id, involvedIds: Array.from(involvedSet) });
+      statuses.set(exp.id, 'open');
+    }
+
+    if (pending.length > 0) {
+      let allZeroCached: boolean | null = null;
+      const isAllZero = () => {
+        if (allZeroCached === null) {
+          allZeroCached = true;
+          for (const bal of netMap.values()) {
+            if (bal !== 0) {
+              allZeroCached = false;
+              break;
+            }
+          }
+        }
+        return allZeroCached;
+      };
+
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const item = pending[i];
+        const settled =
+          item.involvedIds.length > 0
+            ? item.involvedIds.every((id) => (netMap.get(id) ?? 0) === 0)
+            : isAllZero();
+        if (settled) {
+          statuses.set(item.id, 'settled');
+          pending.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  return statuses;
+}
+
+export function computeLinkedSplitStatuses(
+  splits: ReadonlyArray<Pick<ReceiptSplit, 'id' | 'groupId'>>,
+  groups: ReadonlyArray<Pick<ExpenseGroup, 'id' | 'members'>>,
+  groupExpensesByGroupId: Readonly<Record<string, ReadonlyArray<GroupExpense>>>,
+): Record<string, 'open' | 'settled'> {
+  const groupById = new Map(groups.map((g) => [g.id, g]));
+  const splitsByGroupId = new Map<string, Array<Pick<ReceiptSplit, 'id' | 'groupId'>>>();
+
+  for (const split of splits) {
+    const gid = split.groupId?.trim();
+    if (!gid) continue;
+    let bucket = splitsByGroupId.get(gid);
+    if (!bucket) {
+      bucket = [];
+      splitsByGroupId.set(gid, bucket);
+    }
+    bucket.push(split);
+  }
+
+  const result: Record<string, 'open' | 'settled'> = {};
+  for (const [groupId, groupSplits] of splitsByGroupId.entries()) {
+    const group = groupById.get(groupId);
+    const expenses = groupExpensesByGroupId[groupId];
+    if (!group || !expenses) continue;
+
+    const statusByExpenseId = computeGroupExpenseStatuses(group.members, expenses);
+    const expenseByLinkedSplitId = new Map<string, GroupExpense>();
+    for (const exp of expenses) {
+      if (!exp.isSettlement && exp.linkedSplitId) {
+        expenseByLinkedSplitId.set(exp.linkedSplitId, exp);
+      }
+    }
+
+    for (const split of groupSplits) {
+      const matched = expenseByLinkedSplitId.get(split.id);
+      if (matched) {
+        result[split.id] = statusByExpenseId.get(matched.id) ?? 'open';
+      }
+    }
+  }
+
+  return result;
+}
+
 /**
  * Greedy minimum-transfer debt simplification:
  * Repeatedly settles the largest debtor against the largest creditor to produce
