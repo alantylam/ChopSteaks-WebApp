@@ -219,3 +219,32 @@ describe('HomeScreen Recent Splits badges', () => {
   });
 });
 
+describe('HomeScreen Recent Splits delete button', () => {
+  it('renders delete button for standalone quick splits', () => {
+    const html = renderHome([
+      makeSplit({ id: 'spl_q_del', title: 'Lunch Split', groupId: '', status: 'open' }),
+    ]);
+
+    assert.match(html, /aria-label="Delete Lunch Split"/);
+  });
+
+  it('does not render delete button for open or settled group-linked splits', () => {
+    const html = renderHome([
+      makeSplit({ id: 'spl_g_open_del', title: 'Cabin Dinner', groupId: 'g1', status: 'open' }),
+      makeSplit({ id: 'spl_g_settled_del', title: 'Ski Pass', groupId: 'g1', status: 'settled' }),
+    ]);
+
+    assert.doesNotMatch(html, /aria-label="Delete Cabin Dinner"/);
+    assert.doesNotMatch(html, /aria-label="Delete Ski Pass"/);
+  });
+
+  it('renders delete button only for quick splits in a mixed list', () => {
+    const html = renderHome([
+      makeSplit({ id: 'spl_mix_q', title: 'Coffee Run', groupId: '', status: 'open' }),
+      makeSplit({ id: 'spl_mix_g', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
+    ]);
+
+    assert.match(html, /aria-label="Delete Coffee Run"/);
+    assert.doesNotMatch(html, /aria-label="Delete Cabin Groceries"/);
+  });
+});
