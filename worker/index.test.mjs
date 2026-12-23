@@ -749,3 +749,306 @@ test('handleScanReceipt sends structured receipt-agnostic prompt and feesCents s
   assert.equal(payload.subtotalMismatchCents, 0);
 });
 
+test('router returns 405 on unsupported methods and 404 on unknown paths', async () => {
+  const postHealth = await worker.fetch(
+    new Request('https://chopsteaks-api.workers.dev/api/health', { method: 'POST' }),
+    {},
+  );
+  assert.equal(postHealth.status, 405);
+
+  const getScan = await worker.fetch(
+    new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', { method: 'GET' }),
+    {},
+  );
+  assert.equal(getScan.status, 405);
+
+  const unknown = await worker.fetch(
+    new Request('https://chopsteaks-api.workers.dev/api/unknown', { method: 'GET' }),
+    {},
+  );
+  assert.equal(unknown.status, 404);
+});
+
+test('handleScanReceipt validates Content-Length, JSON body, imageBase64, and API key config', async () => {
+  const baseEnv = { GEMINI_API_KEY: 'test-key', REQUIRE_FIREBASE_AUTH: 'false' };
+
+  // Oversized Content-Length (> 16MB) -> 413 before parsing JSON
+  const tooLargeHeaderReq = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Content-Length': String(16_000_001) },
+    body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+  });
+  assert.equal((await handleScanReceipt(tooLargeHeaderReq, baseEnv, null)).status, 413);
+
+  // Malformed JSON -> 400
+  const badJsonReq = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{not-valid-json',
+  });
+  assert.equal((await handleScanReceipt(badJsonReq, baseEnv, null)).status, 400);
+
+  // Non-object JSON -> 400
+  const nullJsonReq = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: 'null',
+  });
+  assert.equal((await handleScanReceipt(nullJsonReq, baseEnv, null)).status, 400);
+
+  // Short/missing imageBase64 -> 400
+  const shortImgReq = new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64: 'short', mimeType: 'image/jpeg' }),
+  });
+  assert.equal((await handleScanReceipt(shortImgReq, baseEnv, null)).status, 400);
+
+  // Missing or placeholder GEMINI_API_KEY -> 503
+  const validReq = () =>
+    new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+    });
+  assert.equal(
+    (await handleScanReceipt(validReq(), { REQUIRE_FIREBASE_AUTH: 'false' }, null)).status,
+    503,
+  );
+  assert.equal(
+    (
+      await handleScanReceipt(
+        validReq(),
+        { GEMINI_API_KEY: 'MY_GEMINI_API_KEY', REQUIRE_FIREBASE_AUTH: 'false' },
+        null,
+      )
+    ).status,
+    503,
+  );
+});
+
+test('handleScanReceipt handles Gemini network errors, 400, invalid JSON, and markdown fences', async () => {
+  const baseEnv = {
+    GEMINI_API_KEY: 'test-key',
+    GEMINI_MODEL: 'gemini-2.5-flash',
+    REQUIRE_FIREBASE_AUTH: 'false',
+  };
+  const makeReq = () =>
+    new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+    });
+
+  // Network error -> 502
+  const netRes = await handleScanReceipt(makeReq(), baseEnv, null, async () => {
+    throw new Error('network down');
+  });
+  assert.equal(netRes.status, 502);
+
+  // Gemini 400 -> 400
+  const badRes = await handleScanReceipt(makeReq(), baseEnv, null, async () => {
+    return new Response('INVALID_ARGUMENT', { status: 400 });
+  });
+  assert.equal(badRes.status, 400);
+
+  // Malformed JSON output from Gemini -> 422
+  const malformedRes = await handleScanReceipt(makeReq(), baseEnv, null, async () => {
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{bad json' }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  assert.equal(malformedRes.status, 422);
+
+  // Markdown-fenced JSON -> 200
+  const fencedRes = await handleScanReceipt(makeReq(), baseEnv, null, async () => {
+    const fenced = '```json\n' + JSON.stringify({
+      merchant: 'Fenced Cafe',
+      currency: '$',
+      items: [{ name: 'Espresso', quantity: 1, unitPriceCents: 350 }],
+      taxCents: 0,
+      tipCents: 0,
+    }) + '\n```';
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: fenced }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  assert.equal(fencedRes.status, 200);
+  const fencedPayload = await fencedRes.json();
+  assert.equal(fencedPayload.merchant, 'Fenced Cafe');
+  assert.deepEqual(fencedPayload.items, [{ name: 'Espresso', quantity: 1, unitPriceCents: 350 }]);
+});
+
+test('handleScanReceipt keeps primary result when fallback fails or has worse mismatch', async () => {
+  const makeReq = () =>
+    new Request('https://chopsteaks-api.workers.dev/api/scan-receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: SAMPLE_BASE64, mimeType: 'image/jpeg' }),
+    });
+  const env = {
+    GEMINI_API_KEY: 'test-key',
+    GEMINI_MODEL: 'gemini-3.5-flash-lite',
+    GEMINI_FALLBACK_MODEL: 'gemini-2.5-flash',
+    REQUIRE_FIREBASE_AUTH: 'false',
+  };
+
+  // Fallback HTTP failure -> keep primary
+  const failFallbackRes = await handleScanReceipt(makeReq(), env, null, async (url) => {
+    if (String(url).includes('lite')) {
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({
+            merchant: 'Primary',
+            currency: '$',
+            items: [{ name: 'Steak', quantity: 1, unitPriceCents: 3000 }],
+            subtotalCents: 2500,
+            totalCents: 2500,
+          }) }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response('boom', { status: 500 });
+  });
+  assert.equal(failFallbackRes.status, 200);
+  assert.equal((await failFallbackRes.json()).merchant, 'Primary');
+
+  // Fallback worse mismatch -> keep primary
+  const worseFallbackRes = await handleScanReceipt(makeReq(), env, null, async (url) => {
+    const isLite = String(url).includes('lite');
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({
+          merchant: isLite ? 'Primary' : 'WorseFallback',
+          currency: '$',
+          items: [{ name: 'Steak', quantity: 1, unitPriceCents: isLite ? 3000 : 4500 }],
+          subtotalCents: 2500,
+          totalCents: 2500,
+        }) }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  assert.equal(worseFallbackRes.status, 200);
+  assert.equal((await worseFallbackRes.json()).merchant, 'Primary');
+});
+
+test('verifyFirebaseIdToken rejects wrong issuer, future iat/auth_time, bad alg, JWKS errors, and throttles unknown kid', async () => {
+  resetJwksCache();
+  const { kid, privateKey, publicJwk } = await createTestKeyPair('kid-edge');
+  let jwksFetchCount = 0;
+
+  const okFetch = async () => {
+    jwksFetchCount += 1;
+    return new Response(JSON.stringify({ keys: [publicJwk] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' },
+    });
+  };
+
+  // Unsupported algorithm
+  const hs256 = await signJwt({ alg: 'HS256', kid }, validClaims(), privateKey);
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${hs256}`, PROJECT_ID, { fetchImpl: okFetch }),
+    /algorithm/i,
+  );
+
+  // Wrong issuer
+  const badIss = await signJwt(
+    { alg: 'RS256', kid },
+    validClaims({ iss: 'https://evil.example.com' }),
+    privateKey,
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${badIss}`, PROJECT_ID, { fetchImpl: okFetch }),
+    /issuer/i,
+  );
+
+  // Future iat (> now + 60)
+  const nowSec = Math.floor(Date.now() / 1000);
+  const futureIat = await signJwt(
+    { alg: 'RS256', kid },
+    validClaims({ iat: nowSec + 120 }),
+    privateKey,
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${futureIat}`, PROJECT_ID, {
+      nowSeconds: nowSec,
+      fetchImpl: okFetch,
+    }),
+    /issued-at/i,
+  );
+
+  // Future auth_time (> now + 60)
+  const futureAuth = await signJwt(
+    { alg: 'RS256', kid },
+    validClaims({ auth_time: nowSec + 120 }),
+    privateKey,
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${futureAuth}`, PROJECT_ID, {
+      nowSeconds: nowSec,
+      fetchImpl: okFetch,
+    }),
+    /auth_time/i,
+  );
+
+  // Unknown kid throttles JWKS refetch within 30s
+  const unknownKidToken = await signJwt(
+    { alg: 'RS256', kid: 'does-not-exist' },
+    validClaims(),
+    privateKey,
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${unknownKidToken}`, PROJECT_ID, { fetchImpl: okFetch }),
+    /unknown firebase signing key/i,
+  );
+  assert.equal(jwksFetchCount, 1);
+
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${unknownKidToken}`, PROJECT_ID, { fetchImpl: okFetch }),
+    /unknown firebase signing key/i,
+  );
+  assert.equal(jwksFetchCount, 1);
+
+  // JWKS HTTP error
+  resetJwksCache();
+  const validToken = await signJwt({ alg: 'RS256', kid }, validClaims(), privateKey);
+  await assert.rejects(
+    verifyFirebaseIdToken(`Bearer ${validToken}`, PROJECT_ID, {
+      fetchImpl: async () => new Response('down', { status: 503 }),
+    }),
+    /Failed to fetch Firebase public keys/i,
+  );
+});
+
+test('sanitizeScannedReceipt removes 100%-discounted items, ignores leading negative rows, and formats JPY warnings', () => {
+  const result = sanitizeScannedReceipt({
+    merchant: 'Tokyo Mart',
+    currency: '¥',
+    items: [
+      { name: 'Orphan Discount', quantity: 1, unitPriceCents: -200 },
+      { name: 'Free Sample', quantity: 1, unitPriceCents: 500, discountCents: 500 },
+      { name: 'Ramen', quantity: 1, unitPriceCents: 120000 },
+    ],
+    orderDiscountCents: 10000,
+    subtotalCents: 100000,
+    totalCents: 100000,
+  });
+
+  assert.deepEqual(result.items, [{ name: 'Ramen', quantity: 1, unitPriceCents: 120000 }]);
+  assert.equal(result.discountTotalCents, 10500);
+  assert.equal(result.subtotalMismatchCents, 10000);
+  assert.match(result.warning || '', /¥100 order-level discount/);
+  assert.match(result.warning || '', /¥100/);
+  assert.doesNotMatch(result.warning || '', /¥100\.00/);
+});
+
+

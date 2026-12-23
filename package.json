@@ -10,8 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "bun test src/lib/math.test.mjs && node --test worker/index.test.mjs",
-    "test:web": "bun test src/lib/math.test.mjs",
+    "test": "bun run test:web && node --test worker/index.test.mjs",
+    "test:web": "bun test src/ server.test.mjs",
     "test:worker": "node --test worker/index.test.mjs",
     "test:rules": "npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-chopsteaks-rules-test \"node --test firestore.rules.test.mjs\""
   },

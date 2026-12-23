@@ -25,8 +25,9 @@ import type {
   UserProfile,
 } from '../types/chopsteaks';
 import {
-  allocateByWeights,
+  computeExactAllocation,
   computeGroupBalances,
+  computePercentAllocation,
   formatCents,
   formatGroupSettleUpText,
   formatRelativeTime,
@@ -354,36 +355,15 @@ export function GroupDetailScreen({
     return map;
   }, [includedIds, totalExpCents]);
 
-  const exactAllocation = useMemo(() => {
-    const map: Record<string, number> = {};
-    let sum = 0;
-    group.members.forEach((m) => {
-      const c = parseCurrencyToCents(exactInputs[m.id] || '');
-      map[m.id] = c;
-      sum += c;
-    });
-    return { map, sum, remaining: totalExpCents - sum };
-  }, [group.members, exactInputs, totalExpCents]);
+  const exactAllocation = useMemo(
+    () => computeExactAllocation(group.members, exactInputs, totalExpCents),
+    [group.members, exactInputs, totalExpCents],
+  );
 
-  const percentAllocation = useMemo(() => {
-    const weights: number[] = [];
-    let pctSum = 0;
-    group.members.forEach((m) => {
-      const val = Number.parseFloat(percentInputs[m.id] || '0');
-      const safe = Number.isFinite(val) && val > 0 ? val : 0;
-      weights.push(safe);
-      pctSum += safe;
-    });
-    const centsList =
-      totalExpCents > 0 && pctSum > 0
-        ? allocateByWeights(totalExpCents, weights)
-        : group.members.map(() => 0);
-    const map: Record<string, number> = {};
-    group.members.forEach((m, idx) => {
-      map[m.id] = centsList[idx] ?? 0;
-    });
-    return { map, pctSum, remainingPct: Math.round((100 - pctSum) * 100) / 100 };
-  }, [group.members, percentInputs, totalExpCents]);
+  const percentAllocation = useMemo(
+    () => computePercentAllocation(group.members, percentInputs, totalExpCents),
+    [group.members, percentInputs, totalExpCents],
+  );
 
   const handleSubmitExpense = async (e: React.FormEvent) => {
     e.preventDefault();

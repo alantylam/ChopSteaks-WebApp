@@ -30,6 +30,7 @@ import {
   type UserProfile,
 } from '../types/chopsteaks';
 import {
+  buildItemizedGroupShares,
   centsToInputString,
   computeSplitBreakdown,
   formatCents,
@@ -488,28 +489,15 @@ export function QuickSplitScreen({
       if (!isEditing && selectedGroupId && calc.grandTotalCents > 0) {
         const targetGroup = groups.find((g) => g.id === selectedGroupId);
         if (targetGroup) {
-          const shares: Record<string, number> = {};
-          let allocatedSum = 0;
-          for (const row of calc.perPerson) {
-            const memberId = row.participant.linkedMemberId || row.participant.id;
-            if (row.totalCents > 0 && targetGroup.members.some((m) => m.id === memberId)) {
-              shares[memberId] = (shares[memberId] || 0) + row.totalCents;
-              allocatedSum += row.totalCents;
-            }
-          }
-
-          // If unassigned items remain, assign remainder to payer so group expense balances to exact total
-          const payerParticipant = participants.find((p) => p.id === paidById) || participants[0];
-          const payerMemberId =
-            payerParticipant?.linkedMemberId ||
-            targetGroup.members.find((m) => m.uid === profile.uid)?.id ||
-            targetGroup.members[0]?.id;
+          const { payerMemberId, shares } = buildItemizedGroupShares({
+            calc,
+            participants,
+            paidById,
+            groupMembers: targetGroup.members,
+            currentUid: profile.uid,
+          });
 
           if (payerMemberId) {
-            const diff = calc.grandTotalCents - allocatedSum;
-            if (diff > 0) {
-              shares[payerMemberId] = (shares[payerMemberId] || 0) + diff;
-            }
             await addGroupExpense({
               groupId: targetGroup.id,
               description: `${safeTitle} (Itemized Receipt)`,

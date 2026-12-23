@@ -27,7 +27,7 @@ function getApiBaseUrl(): string {
   return configured.replace(/\/+$/, '');
 }
 
-async function compressImageToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
+export async function compressImageToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
   // Preserve width on tall receipts (e.g., Costco) so small text and trailing minus signs stay legible
   if (file.type.startsWith('image/') && !file.type.includes('heic') && !file.type.includes('heif')) {
     try {

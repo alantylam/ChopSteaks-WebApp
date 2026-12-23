@@ -3,15 +3,21 @@ import test from 'node:test';
 
 import {
   allocateByWeights,
+  buildItemizedGroupShares,
   centsToInputString,
+  computeExactAllocation,
   computeGroupBalances,
+  computePercentAllocation,
   computeSplitBreakdown,
   formatCents,
   formatGroupSettleUpText,
+  formatRelativeTime,
   formatSplitShareText,
+  generateId,
   generateInviteCode,
   getFirstName,
   getInitials,
+  hashToColorIndex,
   parseCurrencyToCents,
   simplifyDebts,
   splitEvenly,
@@ -233,3 +239,181 @@ test('computeSplitBreakdown allocates feesCents proportionally with zero drift a
   assert.match(text, /fees \$1\.50/);
   assert.match(text, /fees \$0\.50/);
 });
+
+test('generateId, hashToColorIndex, and formatRelativeTime handle expected formats and boundaries', () => {
+  const id = generateId('spl');
+  assert.match(id, /^spl_[a-z0-9]+$/);
+  const defaultId = generateId();
+  assert.match(defaultId, /^id_[a-z0-9]+$/);
+
+  const c1 = hashToColorIndex('alice@example.com');
+  const c2 = hashToColorIndex('alice@example.com');
+  assert.equal(c1, c2);
+  assert.ok(c1 >= 0 && c1 <= 7);
+
+  const now = Date.now();
+  assert.equal(formatRelativeTime(0), 'Just now');
+  assert.equal(formatRelativeTime(now + 10_000), 'Just now');
+  assert.equal(formatRelativeTime(now - 20_000), 'Just now');
+  assert.equal(formatRelativeTime(now - 5 * 60_000), '5m ago');
+  assert.equal(formatRelativeTime(now - 3 * 3600_000), '3h ago');
+  assert.equal(formatRelativeTime(now - 26 * 3600_000), 'Yesterday');
+  assert.equal(formatRelativeTime(now - 4 * 86_400_000), '4d ago');
+  const old = formatRelativeTime(now - 20 * 86_400_000);
+  assert.match(old, /^[A-Z][a-z]{2} \d{1,2}$/);
+});
+
+test('parseCurrencyToCents and allocateByWeights handle edge cases', () => {
+  assert.equal(parseCurrencyToCents('12.3.4'), 1234);
+  assert.equal(parseCurrencyToCents('999999999'), 100_000_000);
+  assert.equal(parseCurrencyToCents('-12.50'), 1250);
+
+  assert.deepEqual(allocateByWeights(100, []), []);
+  assert.deepEqual(allocateByWeights(-100, [1, 2, 3]), [-17, -33, -50]);
+  assert.deepEqual(allocateByWeights(100, [Number.NaN, -5, 2]), [0, 0, 100]);
+
+  // Tie-breaking: larger weight wins equal fractional remainder; then lower index
+  assert.deepEqual(allocateByWeights(101, [1, 3]), [25, 76]);
+  assert.deepEqual(allocateByWeights(101, [1, 1]), [51, 50]);
+});
+
+test('computeSplitBreakdown handles empty participants, stale claimers, and invalid numbers', () => {
+  const empty = computeSplitBreakdown({
+    participants: [],
+    items: [{ id: 'i1', name: 'Dish', quantity: 0, unitPriceCents: 1000, claimedBy: ['ghost'] }],
+    taxCents: -50,
+    tipCents: -10,
+    feesCents: -5,
+    paidById: 'ghost',
+  });
+  assert.equal(empty.itemsSubtotalCents, 1000);
+  assert.equal(empty.unassignedCount, 1);
+  assert.equal(empty.taxCents, 0);
+  assert.equal(empty.tipCents, 0);
+  assert.equal(empty.feesCents, 0);
+  assert.equal(empty.grandTotalCents, 1000);
+  assert.deepEqual(empty.perPerson, []);
+
+  const withStaleClaimer = computeSplitBreakdown({
+    participants: [{ id: 'p1', name: 'Alice', colorIndex: 0, linkedMemberId: '' }],
+    items: [{ id: 'i1', name: 'Soup', quantity: 1, unitPriceCents: 1000, claimedBy: ['ghost'] }],
+    taxCents: 100,
+    tipCents: 200,
+    paidById: 'p1',
+  });
+  assert.equal(withStaleClaimer.unassignedCount, 1);
+  assert.equal(withStaleClaimer.perPerson[0].itemsSubtotalCents, 0);
+  assert.equal(withStaleClaimer.perPerson[0].taxCents, 100);
+  assert.equal(withStaleClaimer.perPerson[0].tipCents, 200);
+});
+
+test('simplifyDebts handles multi-debtor/creditor graphs and settled groups', () => {
+  const members = [
+    { id: 'm1', name: 'Alice', uid: 'u1', colorIndex: 0 },
+    { id: 'm2', name: 'Bob', uid: 'u2', colorIndex: 1 },
+    { id: 'm3', name: 'Cara', uid: 'u3', colorIndex: 2 },
+    { id: 'm4', name: 'Dan', uid: 'u4', colorIndex: 3 },
+  ];
+
+  // All zero balances
+  const settled = simplifyDebts(members.map((member) => ({ member, netCents: 0 })));
+  assert.deepEqual(settled, []);
+
+  const groupText = formatGroupSettleUpText(
+    {
+      id: 'g1',
+      name: 'House',
+      category: 'Home',
+      currency: '$',
+      ownerUid: 'u1',
+      memberUids: ['u1'],
+      members,
+      inviteCode: 'HOME123',
+      createdAtMs: 1,
+      updatedAtMs: 1,
+    },
+    0,
+    settled,
+  );
+  assert.match(groupText, /Everyone is settled up!/);
+
+  // Complex 4-person graph: net sums to 0
+  const balances = [
+    { member: members[0], netCents: 5000 },
+    { member: members[1], netCents: 2000 },
+    { member: members[2], netCents: -4000 },
+    { member: members[3], netCents: -3000 },
+  ];
+  const transfers = simplifyDebts(balances);
+  assert.equal(transfers.length, 3);
+  assert.equal(
+    transfers.reduce((sum, t) => sum + t.amountCents, 0),
+    7000,
+  );
+  // Apply transfers and verify every member ends at 0
+  const net = new Map(balances.map((b) => [b.member.id, b.netCents]));
+  for (const t of transfers) {
+    net.set(t.from.id, (net.get(t.from.id) ?? 0) + t.amountCents);
+    net.set(t.to.id, (net.get(t.to.id) ?? 0) - t.amountCents);
+  }
+  assert.deepEqual([...net.values()], [0, 0, 0, 0]);
+});
+
+test('computeExactAllocation and computePercentAllocation compute sums and remainders', () => {
+  const members = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+
+  const exact = computeExactAllocation(
+    members,
+    { m1: '$12.50', m2: '7.50', m3: '' },
+    2500,
+  );
+  assert.deepEqual(exact.map, { m1: 1250, m2: 750, m3: 0 });
+  assert.equal(exact.sum, 2000);
+  assert.equal(exact.remaining, 500);
+
+  const pct = computePercentAllocation(
+    members,
+    { m1: '50', m2: '30', m3: '20' },
+    1000,
+  );
+  assert.deepEqual(pct.map, { m1: 500, m2: 300, m3: 200 });
+  assert.equal(pct.pctSum, 100);
+  assert.equal(pct.remainingPct, 0);
+
+  const zeroPct = computePercentAllocation(members, { m1: '-10', m2: 'abc' }, 1000);
+  assert.deepEqual(zeroPct.map, { m1: 0, m2: 0, m3: 0 });
+  assert.equal(zeroPct.pctSum, 0);
+  assert.equal(zeroPct.remainingPct, 100);
+});
+
+test('buildItemizedGroupShares maps linked members and assigns unassigned remainder to payer', () => {
+  const groupMembers = [
+    { id: 'm1', uid: 'u1' },
+    { id: 'm2', uid: 'u2' },
+  ];
+  const participants = [
+    { id: 'p1', name: 'Alice', colorIndex: 0, linkedMemberId: 'm1' },
+    { id: 'p2', name: 'Guest', colorIndex: 1, linkedMemberId: '' },
+  ];
+  const calc = computeSplitBreakdown({
+    participants,
+    items: [
+      { id: 'i1', name: 'Steak', quantity: 1, unitPriceCents: 2000, claimedBy: ['p1'] },
+      { id: 'i2', name: 'Unassigned Wine', quantity: 1, unitPriceCents: 1000, claimedBy: [] },
+    ],
+    taxCents: 0,
+    tipCents: 0,
+    paidById: 'p2', // unlinked payer falls back to currentUid member (m1)
+  });
+
+  const result = buildItemizedGroupShares({
+    calc,
+    participants,
+    paidById: 'p2',
+    groupMembers,
+    currentUid: 'u1',
+  });
+  assert.equal(result.payerMemberId, 'm1');
+  assert.deepEqual(result.shares, { m1: 3000 });
+});
+
