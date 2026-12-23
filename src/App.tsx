@@ -45,7 +45,6 @@ function ChopSteaksApp() {
 
   const [route, setRoute] = useState<AppRoute>({ view: 'home' });
   const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
-  const [addExpenseModalOpen, setAddExpenseModalOpen] = useState(false);
   const [pendingDeleteSplit, setPendingDeleteSplit] = useState<ReceiptSplit | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -240,7 +239,13 @@ function ChopSteaksApp() {
         : route.view === 'group-detail'
           ? {
               label: 'Add Expense',
-              onClick: () => setAddExpenseModalOpen(true),
+              onClick: () =>
+                setRoute({
+                  view: 'quick-split',
+                  autoScan: false,
+                  preselectedGroupId: route.groupId,
+                  initialEntryMode: 'itemized',
+                }),
             }
           : null;
 
@@ -389,6 +394,7 @@ function ChopSteaksApp() {
                   groups={groups}
                   autoScan={route.autoScan}
                   preselectedGroupId={route.preselectedGroupId}
+                  initialEntryMode={route.initialEntryMode}
                   onBack={() => {
                     if (route.preselectedGroupId) {
                       setRoute({ view: 'group-detail', groupId: route.preselectedGroupId });
@@ -396,9 +402,13 @@ function ChopSteaksApp() {
                       setRoute({ view: 'home' });
                     }
                   }}
-                  onSaved={(_splitId, postedGroupId) => {
+                  onSaved={(splitId, postedGroupId) => {
                     if (postedGroupId) {
-                      showToast('Split saved and posted to group ledger.');
+                      showToast(
+                        splitId
+                          ? 'Split saved and posted to group ledger.'
+                          : 'Expense added to group ledger.',
+                      );
                       setRoute({ view: 'group-detail', groupId: postedGroupId });
                     } else {
                       showToast('Receipt split saved to cloud.');
@@ -425,8 +435,6 @@ function ChopSteaksApp() {
                 <GroupDetailScreen
                   profile={profile}
                   group={activeGroup}
-                  addExpenseOpen={addExpenseModalOpen}
-                  onSetAddExpenseOpen={setAddExpenseModalOpen}
                   onBack={() => setRoute({ view: 'groups' })}
                   onScanForGroup={(groupId) =>
                     setRoute({

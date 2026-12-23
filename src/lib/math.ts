@@ -495,3 +495,71 @@ export function buildItemizedGroupShares(params: {
   return { payerMemberId, shares };
 }
 
+export function buildQuickGroupExpenseShares(params: {
+  mode: 'equal' | 'exact' | 'percent';
+  totalCents: number;
+  currency: CurrencySymbol;
+  members: Pick<GroupMember, 'id'>[];
+  includedIds: string[];
+  exactInputs: Record<string, string>;
+  percentInputs: Record<string, string>;
+}): { ok: true; shares: Record<string, number> } | { ok: false; error: string } {
+  const { mode, totalCents, currency, members, includedIds, exactInputs, percentInputs } = params;
+  if (totalCents <= 0) {
+    return { ok: false, error: 'Enter a valid amount greater than 0.' };
+  }
+
+  if (mode === 'equal') {
+    const validIds = new Set(members.map((m) => m.id));
+    const validIncluded = includedIds.filter((id) => validIds.has(id));
+    if (validIncluded.length === 0) {
+      return { ok: false, error: 'Select at least one member to split this expense.' };
+    }
+    const splitCents = splitEvenly(totalCents, validIncluded.length);
+    const shares: Record<string, number> = {};
+    validIncluded.forEach((id, idx) => {
+      shares[id] = splitCents[idx];
+    });
+    return { ok: true, shares };
+  }
+
+  if (mode === 'exact') {
+    const { map, remaining } = computeExactAllocation(members, exactInputs, totalCents);
+    if (remaining !== 0) {
+      return {
+        ok: false,
+        error: `Exact shares must add up to ${formatCents(totalCents, currency)} (${formatCents(
+          Math.abs(remaining),
+          currency,
+        )} ${remaining > 0 ? 'remaining' : 'over'}).`,
+      };
+    }
+    return { ok: true, shares: map };
+  }
+
+  const { map, pctSum } = computePercentAllocation(members, percentInputs, totalCents);
+  if (Math.abs(pctSum - 100) > 0.05) {
+    return {
+      ok: false,
+      error: `Percentages must total 100% (currently ${pctSum.toFixed(1)}%).`,
+    };
+  }
+  return { ok: true, shares: map };
+}
+
+export function resolveGroupMemberPayerId(params: {
+  paidById: string;
+  participants: Pick<SplitParticipant, 'id' | 'linkedMemberId'>[];
+  groupMembers: Pick<GroupMember, 'id' | 'uid'>[];
+  currentUid: string;
+}): string {
+  const { paidById, participants, groupMembers, currentUid } = params;
+  if (groupMembers.some((m) => m.id === paidById)) {
+    return paidById;
+  }
+  const participant = participants.find((p) => p.id === paidById);
+  if (participant?.linkedMemberId && groupMembers.some((m) => m.id === participant.linkedMemberId)) {
+    return participant.linkedMemberId;
+  }
+  return groupMembers.find((m) => m.uid === currentUid)?.id || groupMembers[0]?.id || '';
+}

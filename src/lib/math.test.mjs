@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   allocateByWeights,
   buildItemizedGroupShares,
+  buildQuickGroupExpenseShares,
   centsToInputString,
   computeExactAllocation,
   computeGroupBalances,
@@ -24,6 +25,7 @@ import {
   normalizeTipPercent,
   parseCurrencyToCents,
   parseTipPercentInput,
+  resolveGroupMemberPayerId,
   simplifyDebts,
   splitEvenly,
 } from './math.ts';
@@ -420,6 +422,149 @@ test('buildItemizedGroupShares maps linked members and assigns unassigned remain
   });
   assert.equal(result.payerMemberId, 'm1');
   assert.deepEqual(result.shares, { m1: 3000 });
+});
+
+test('buildQuickGroupExpenseShares validates equal, exact, percent, and non-positive totals', () => {
+  const members = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+
+  const zero = buildQuickGroupExpenseShares({
+    mode: 'equal',
+    totalCents: 0,
+    currency: 'C$',
+    members,
+    includedIds: ['m1'],
+    exactInputs: {},
+    percentInputs: {},
+  });
+  assert.deepEqual(zero, { ok: false, error: 'Enter a valid amount greater than 0.' });
+
+  const eqSubset = buildQuickGroupExpenseShares({
+    mode: 'equal',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: ['m1', 'm3', 'ghost'],
+    exactInputs: {},
+    percentInputs: {},
+  });
+  assert.deepEqual(eqSubset, { ok: true, shares: { m1: 500, m3: 500 } });
+
+  const eqEmpty = buildQuickGroupExpenseShares({
+    mode: 'equal',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: ['ghost'],
+    exactInputs: {},
+    percentInputs: {},
+  });
+  assert.deepEqual(eqEmpty, {
+    ok: false,
+    error: 'Select at least one member to split this expense.',
+  });
+
+  const exactOk = buildQuickGroupExpenseShares({
+    mode: 'exact',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: { m1: '6.00', m2: '2.50', m3: '1.50' },
+    percentInputs: {},
+  });
+  assert.deepEqual(exactOk, { ok: true, shares: { m1: 600, m2: 250, m3: 150 } });
+
+  const exactRem = buildQuickGroupExpenseShares({
+    mode: 'exact',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: { m1: '6.00', m2: '2.00', m3: '0.00' },
+    percentInputs: {},
+  });
+  assert.equal(exactRem.ok, false);
+  assert.match(exactRem.error, /C\$2\.00 remaining/);
+
+  const exactOver = buildQuickGroupExpenseShares({
+    mode: 'exact',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: { m1: '8.00', m2: '3.00', m3: '0.00' },
+    percentInputs: {},
+  });
+  assert.equal(exactOver.ok, false);
+  assert.match(exactOver.error, /C\$1\.00 over/);
+
+  const pctOk = buildQuickGroupExpenseShares({
+    mode: 'percent',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: {},
+    percentInputs: { m1: '33.3', m2: '33.3', m3: '33.4' },
+  });
+  assert.equal(pctOk.ok, true);
+  assert.equal(
+    Object.values(pctOk.shares).reduce((a, b) => a + b, 0),
+    1000,
+  );
+
+  const pctTolerance = buildQuickGroupExpenseShares({
+    mode: 'percent',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: {},
+    percentInputs: { m1: '33.33', m2: '33.33', m3: '33.33' },
+  });
+  assert.equal(pctTolerance.ok, true);
+
+  const pctBad = buildQuickGroupExpenseShares({
+    mode: 'percent',
+    totalCents: 1000,
+    currency: 'C$',
+    members,
+    includedIds: [],
+    exactInputs: {},
+    percentInputs: { m1: '50', m2: '30', m3: '10' },
+  });
+  assert.deepEqual(pctBad, {
+    ok: false,
+    error: 'Percentages must total 100% (currently 90.0%).',
+  });
+});
+
+test('resolveGroupMemberPayerId resolves direct, linked, currentUid, and first member fallbacks', () => {
+  const groupMembers = [
+    { id: 'm1', uid: 'u1' },
+    { id: 'm2', uid: 'u2' },
+  ];
+  const participants = [
+    { id: 'p1', linkedMemberId: 'm2' },
+    { id: 'p2', linkedMemberId: 'stale' },
+  ];
+
+  assert.equal(
+    resolveGroupMemberPayerId({ paidById: 'm2', participants, groupMembers, currentUid: 'u1' }),
+    'm2',
+  );
+  assert.equal(
+    resolveGroupMemberPayerId({ paidById: 'p1', participants, groupMembers, currentUid: 'u1' }),
+    'm2',
+  );
+  assert.equal(
+    resolveGroupMemberPayerId({ paidById: 'p2', participants, groupMembers, currentUid: 'u2' }),
+    'm2',
+  );
+  assert.equal(
+    resolveGroupMemberPayerId({ paidById: 'unknown', participants, groupMembers, currentUid: 'u3' }),
+    'm1',
+  );
 });
 
 test('tip percentage helpers normalize, parse, and format whole and decimal values', () => {
