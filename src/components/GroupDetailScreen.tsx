@@ -54,6 +54,7 @@ interface GroupDetailScreenProps {
   onSetAddExpenseOpen: (open: boolean) => void;
   onBack: () => void;
   onScanForGroup: (groupId: string) => void;
+  onOpenSettings?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -89,6 +90,7 @@ export function GroupDetailScreen({
   onSetAddExpenseOpen,
   onBack,
   onScanForGroup,
+  onOpenSettings,
   onToast,
 }: GroupDetailScreenProps) {
   const [[activeTab, slideDirection], setTabState] = useState<[GroupTab, number]>([
@@ -98,6 +100,7 @@ export function GroupDetailScreen({
   const [expenses, setExpenses] = useState<GroupExpense[]>([]);
   const [loadingExpenses, setLoadingExpenses] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedEmailKey, setCopiedEmailKey] = useState<string | null>(null);
 
   const handleSelectTab = (nextTab: GroupTab) => {
     if (nextTab === activeTab) return;
@@ -210,6 +213,19 @@ export function GroupDetailScreen({
       window.setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       onToast(`Invite code: ${group.inviteCode}`);
+    }
+  };
+
+  const handleCopyETransferEmail = async (email: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedEmailKey(key);
+      onToast(`Copied ${email}`);
+      window.setTimeout(() => {
+        setCopiedEmailKey((prev) => (prev === key ? null : prev));
+      }, 1800);
+    } catch {
+      onToast(`e-Transfer email: ${email}`);
     }
   };
 
@@ -738,6 +754,9 @@ export function GroupDetailScreen({
                 {balances.map(({ member, netCents }) => {
                   const isPositive = netCents > 0;
                   const isNegative = netCents < 0;
+                  const memberEmail = member.eTransferEmail?.trim() || '';
+                  const balCopyKey = `bal-${member.id}`;
+                  const isBalCopied = copiedEmailKey === balCopyKey;
                   return (
                     <div
                       key={member.id}
@@ -775,6 +794,24 @@ export function GroupDetailScreen({
                                 ? 'Owes'
                                 : 'All settled'}
                           </p>
+                          {isPositive && memberEmail && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyETransferEmail(memberEmail, balCopyKey)}
+                              className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer max-w-full ${
+                                isBalCopied
+                                  ? 'bg-emerald-100 text-[#2D7A5E] dark:bg-emerald-950/70 dark:text-emerald-300'
+                                  : 'bg-[#F1EFEA] hover:bg-[#E7E4DC] text-[#57534E] dark:bg-[#25221E] dark:hover:bg-[#322E29] dark:text-[#D6D3CD]'
+                              }`}
+                            >
+                              <span className="font-money truncate">{memberEmail}</span>
+                              {isBalCopied ? (
+                                <Check className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -835,43 +872,99 @@ export function GroupDetailScreen({
                   transfers.map((transfer) => {
                     const key = `${transfer.from.id}_${transfer.to.id}_${transfer.amountCents}`;
                     const isBusy = settlingKey === key;
+                    const recipientEmail = transfer.to.eTransferEmail?.trim() || '';
+                    const isRecipientCopied = copiedEmailKey === `settle-${key}`;
                     return (
                       <div
                         key={key}
-                        className="cupertino-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        className="cupertino-card rounded-[24px] p-4 sm:p-5"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <AvatarBadge
-                            name={transfer.from.name}
-                            colorIndex={transfer.from.colorIndex}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-                              <span>{transfer.from.name}</span>
-                              <ArrowRight className="w-4 h-4 text-[#A8A29E] shrink-0" />
-                              <span>{transfer.to.name}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <AvatarBadge
+                              name={transfer.from.name}
+                              colorIndex={transfer.from.colorIndex}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                                <span>{transfer.from.name}</span>
+                                <ArrowRight className="w-4 h-4 text-[#A8A29E] shrink-0" />
+                                <span>{transfer.to.name}</span>
+                                {transfer.to.uid === profile.uid && (
+                                  <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
+                                    (You)
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-money text-base font-bold text-[#D96B52] dark:text-[#F09A84]">
+                                {formatCents(transfer.amountCents, group.currency)}
+                              </span>
                             </div>
-                            <span className="font-money text-base font-bold text-[#D96B52] dark:text-[#F09A84]">
-                              {formatCents(transfer.amountCents, group.currency)}
-                            </span>
                           </div>
+
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.96 }}
+                            disabled={isBusy}
+                            onClick={() => handleMarkSettled(transfer)}
+                            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4" />
+                            )}
+                            Mark Settled
+                          </motion.button>
                         </div>
 
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.96 }}
-                          disabled={isBusy}
-                          onClick={() => handleMarkSettled(transfer)}
-                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0 min-h-[42px]"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="w-4 h-4" />
-                          )}
-                          Mark Settled
-                        </motion.button>
+                        {recipientEmail ? (
+                          <div className="mt-3 pt-3 border-t border-[#1C1917]/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-2 min-w-0 text-xs">
+                              <span className="inline-flex items-center font-semibold px-2 py-0.5 rounded-full shrink-0 bg-[#FDF1EC] text-[#B8543B] dark:bg-[#D96B52]/15 dark:text-[#F09A84]">
+                                Interac e-Transfer
+                              </span>
+                              <span className="font-money truncate text-[#1C1917] dark:text-[#F5F5F4]">
+                                {recipientEmail}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyETransferEmail(recipientEmail, `settle-${key}`)
+                              }
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                                isRecipientCopied
+                                  ? 'bg-emerald-100 text-[#2D7A5E] dark:bg-emerald-950/70 dark:text-emerald-300'
+                                  : 'bg-[#F1EFEA] hover:bg-[#E7E4DC] text-[#1C1917] dark:bg-[#25221E] dark:hover:bg-[#322E29] dark:text-[#F5F5F4]'
+                              }`}
+                            >
+                              {isRecipientCopied ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isRecipientCopied ? 'Copied' : 'Copy'}</span>
+                            </button>
+                          </div>
+                        ) : (
+                          transfer.to.uid === profile.uid &&
+                          onOpenSettings && (
+                            <div className="mt-3 pt-3 border-t border-[#1C1917]/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 text-xs">
+                              <span className="text-[#78716C] dark:text-[#A8A29E]">
+                                No e-Transfer email set
+                              </span>
+                              <button
+                                type="button"
+                                onClick={onOpenSettings}
+                                className="font-semibold underline underline-offset-2 text-[#D96B52] dark:text-[#F09A84] cursor-pointer"
+                              >
+                                Add in Settings
+                              </button>
+                            </div>
+                          )
+                        )}
                       </div>
                     );
                   })

@@ -348,16 +348,33 @@ export function formatRelativeTime(timestampMs: number): string {
   });
 }
 
+const E_TRANSFER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function normalizeETransferEmail(raw: string): string {
+  return raw.trim().toLowerCase().slice(0, 254);
+}
+
+export function isValidETransferEmail(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed === '') return true;
+  return trimmed.length <= 254 && E_TRANSFER_EMAIL_REGEX.test(trimmed);
+}
+
 export function formatSplitShareText(
   split: Pick<ReceiptSplit, 'title' | 'currency' | 'paidById'>,
   calc: SplitCalculationResult,
+  options?: { payerETransferEmail?: string },
 ): string {
   const payer = calc.perPerson.find((p) => p.isPayer)?.participant.name;
+  const payerEmail = options?.payerETransferEmail?.trim() || '';
   const lines: string[] = [
     `${split.title || 'Receipt Split'} — Total: ${formatCents(calc.grandTotalCents, split.currency)}`,
   ];
   if (payer) {
     lines.push(`Paid by: ${payer}`);
+    if (payerEmail) {
+      lines.push(`Interac e-Transfer: ${payerEmail}`);
+    }
   }
   lines.push('');
   for (const row of calc.perPerson) {
@@ -377,7 +394,9 @@ export function formatGroupSettleUpText(
   group: ExpenseGroup,
   totalSpendCents: number,
   transfers: SettlementTransfer[],
+  options?: { includeETransferEmails?: boolean },
 ): string {
+  const includeETransferEmails = options?.includeETransferEmails ?? true;
   const lines: string[] = [
     `${group.name} (${group.category}) — Total Spend: ${formatCents(totalSpendCents, group.currency)}`,
     `Invite Code: ${group.inviteCode}`,
@@ -388,8 +407,11 @@ export function formatGroupSettleUpText(
   } else {
     lines.push('Settle-Up Plan:');
     for (const t of transfers) {
+      const recipientEmail = t.to.eTransferEmail?.trim() || '';
+      const emailSuffix =
+        includeETransferEmails && recipientEmail ? ` (e-Transfer: ${recipientEmail})` : '';
       lines.push(
-        `• ${t.from.name} → ${t.to.name}: ${formatCents(t.amountCents, group.currency)}`,
+        `• ${t.from.name} → ${t.to.name}: ${formatCents(t.amountCents, group.currency)}${emailSuffix}`,
       );
     }
   }

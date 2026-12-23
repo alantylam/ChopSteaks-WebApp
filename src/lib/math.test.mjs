@@ -19,6 +19,8 @@ import {
   getFirstName,
   getInitials,
   hashToColorIndex,
+  isValidETransferEmail,
+  normalizeETransferEmail,
   normalizeTipPercent,
   parseCurrencyToCents,
   parseTipPercentInput,
@@ -448,6 +450,74 @@ test('tip percentage helpers normalize, parse, and format whole and decimal valu
   assert.equal(formatTipPercent(12.5), '12.5');
   assert.equal(formatTipPercent(12.567), '12.57');
   assert.equal(formatTipPercent(0), '0');
+});
+
+test('e-Transfer email helpers validate, normalize, and format share summaries', () => {
+  assert.equal(normalizeETransferEmail('  Alan.Lam@Example.CA  '), 'alan.lam@example.ca');
+  assert.equal(normalizeETransferEmail('   '), '');
+  assert.equal(normalizeETransferEmail(`${'a'.repeat(260)}@example.ca`).length, 254);
+
+  assert.equal(isValidETransferEmail(''), true);
+  assert.equal(isValidETransferEmail('   '), true);
+  assert.equal(isValidETransferEmail('alan@example.ca'), true);
+  assert.equal(isValidETransferEmail('not-an-email'), false);
+  assert.equal(isValidETransferEmail('missing@tld'), false);
+  assert.equal(isValidETransferEmail(`${'a'.repeat(250)}@example.ca`), false);
+
+  const members = [
+    { id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0, eTransferEmail: 'alan@example.ca' },
+    { id: 'm2', name: 'Maya', uid: 'u2', colorIndex: 1 },
+    { id: 'm3', name: 'Sam', uid: 'u3', colorIndex: 2 },
+  ];
+  const group = {
+    id: 'g1',
+    name: 'Whistler',
+    category: 'Trip',
+    currency: 'C$',
+    ownerUid: 'u1',
+    memberUids: ['u1', 'u2', 'u3'],
+    members,
+    inviteCode: 'WHIS26',
+    createdAtMs: 1,
+    updatedAtMs: 1,
+  };
+  const transfers = [
+    { from: members[1], to: members[0], amountCents: 4850 },
+    { from: members[1], to: members[2], amountCents: 1425 },
+  ];
+
+  const withEmail = formatGroupSettleUpText(group, 10000, transfers);
+  assert.match(withEmail, /• Maya → Alan: C\$48\.50 \(e-Transfer: alan@example\.ca\)/);
+  assert.match(withEmail, /• Maya → Sam: C\$14\.25$/m);
+
+  const withoutEmail = formatGroupSettleUpText(group, 10000, transfers, {
+    includeETransferEmails: false,
+  });
+  assert.doesNotMatch(withoutEmail, /e-Transfer/);
+
+  const participants = [
+    { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: 'm1' },
+    { id: 'p2', name: 'Maya', colorIndex: 1, linkedMemberId: 'm2' },
+  ];
+  const calc = computeSplitBreakdown({
+    participants,
+    items: [{ id: 'i1', name: 'Steak', quantity: 1, unitPriceCents: 4000, claimedBy: ['p1', 'p2'] }],
+    taxCents: 0,
+    tipCents: 0,
+    paidById: 'p1',
+  });
+  const splitTextWithEmail = formatSplitShareText(
+    { title: 'Dinner', currency: 'C$', paidById: 'p1' },
+    calc,
+    { payerETransferEmail: 'alan@example.ca' },
+  );
+  assert.match(splitTextWithEmail, /Interac e-Transfer: alan@example\.ca/);
+
+  const splitTextNoEmail = formatSplitShareText(
+    { title: 'Dinner', currency: 'C$', paidById: 'p1' },
+    calc,
+  );
+  assert.doesNotMatch(splitTextNoEmail, /Interac e-Transfer/);
 });
 
 

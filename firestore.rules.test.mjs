@@ -703,6 +703,79 @@ describe('Additional firestore.rules coverage', () => {
       }),
     );
   });
+
+  it('allows owner to set, update, and clear eTransferEmail and rejects invalid values', async () => {
+    const dbA = verifiedDb('userA');
+    const refA = doc(dbA, 'users', 'userA');
+    await assertSucceeds(setDoc(refA, makeProfile('userA', { eTransferEmail: 'alice@example.ca' })));
+
+    await assertSucceeds(
+      updateDoc(refA, {
+        eTransferEmail: 'alice.pay@example.ca',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(refA, {
+        eTransferEmail: '',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Reject oversized or non-string eTransferEmail
+    await assertFails(
+      updateDoc(refA, {
+        eTransferEmail: `${'a'.repeat(250)}@example.ca`,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(refA, {
+        eTransferEmail: 12345,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('Action D: allows group member to sync eTransferEmail on members and denies non-members', async () => {
+    await seedTwoMemberGroup();
+    const dbB = verifiedDb('userB');
+    const dbC = verifiedDb('userC');
+    const groupRefB = doc(dbB, 'groups', 'g1');
+
+    // Non-owner member updates their own eTransferEmail
+    await assertSucceeds(
+      updateDoc(groupRefB, {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB', eTransferEmail: 'bob.pay@example.ca' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-owner member clears their eTransferEmail
+    await assertSucceeds(
+      updateDoc(groupRefB, {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB', eTransferEmail: '' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-member cannot mutate group members
+    await assertFails(
+      updateDoc(doc(dbC, 'groups', 'g1'), {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB', eTransferEmail: 'spoof@example.ca' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
 });
 
 

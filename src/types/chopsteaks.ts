@@ -133,6 +133,7 @@ export interface UserProfile {
   billDisplayName: string;
   defaultCurrency: CurrencySymbol;
   defaultTipPercent: DefaultTipPreset;
+  eTransferEmail: string;
   createdAtMs: number;
   updatedAtMs: number;
 }
@@ -176,6 +177,7 @@ export interface GroupMember {
   name: string;
   uid: string; // empty string for manual non-account member
   colorIndex: number;
+  eTransferEmail?: string;
 }
 
 export interface ExpenseGroup {

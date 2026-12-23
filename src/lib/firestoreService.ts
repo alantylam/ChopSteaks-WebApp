@@ -18,7 +18,13 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { generateId, generateInviteCode, hashToColorIndex, normalizeTipPercent } from './math';
+import {
+  generateId,
+  generateInviteCode,
+  hashToColorIndex,
+  normalizeETransferEmail,
+  normalizeTipPercent,
+} from './math';
 import type {
   CurrencySymbol,
   DefaultTipPreset,
@@ -68,6 +74,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
         billDisplayName: String(data.billDisplayName || user.displayName?.split(' ')[0] || 'Me'),
         defaultCurrency: (data.defaultCurrency as CurrencySymbol) || '$',
         defaultTipPercent: readDefaultTipPercent(data.defaultTipPercent),
+        eTransferEmail: typeof data.eTransferEmail === 'string' ? data.eTransferEmail : '',
         createdAtMs: tsToMs(data.createdAt),
         updatedAtMs: tsToMs(data.updatedAt),
       };
@@ -84,6 +91,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       billDisplayName: firstName,
       defaultCurrency: '$' as CurrencySymbol,
       defaultTipPercent: 18 as DefaultTipPreset,
+      eTransferEmail: '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -122,6 +130,7 @@ export function subscribeUserProfile(
         billDisplayName: String(d.billDisplayName || 'Me'),
         defaultCurrency: (d.defaultCurrency as CurrencySymbol) || '$',
         defaultTipPercent: readDefaultTipPercent(d.defaultTipPercent),
+        eTransferEmail: typeof d.eTransferEmail === 'string' ? d.eTransferEmail : '',
         createdAtMs: tsToMs(d.createdAt),
         updatedAtMs: tsToMs(d.updatedAt),
       });
@@ -135,7 +144,10 @@ export function subscribeUserProfile(
 export async function updateUserProfile(
   uid: string,
   updates: Partial<
-    Pick<UserProfile, 'darkMode' | 'billDisplayName' | 'defaultCurrency' | 'defaultTipPercent'>
+    Pick<
+      UserProfile,
+      'darkMode' | 'billDisplayName' | 'defaultCurrency' | 'defaultTipPercent' | 'eTransferEmail'
+    >
   >,
 ) {
   const path = `users/${uid}`;
@@ -149,6 +161,9 @@ export async function updateUserProfile(
     if (updates.defaultCurrency) payload.defaultCurrency = updates.defaultCurrency;
     if (typeof updates.defaultTipPercent === 'number' && Number.isFinite(updates.defaultTipPercent)) {
       payload.defaultTipPercent = normalizeTipPercent(updates.defaultTipPercent);
+    }
+    if (typeof updates.eTransferEmail === 'string') {
+      payload.eTransferEmail = normalizeETransferEmail(updates.eTransferEmail);
     }
     await updateDoc(doc(db, 'users', uid), payload);
   } catch (error) {
@@ -341,9 +356,39 @@ export function subscribeUserGroups(
   );
 }
 
+export async function syncMemberETransferEmailAcrossGroups(
+  uid: string,
+  groups: ExpenseGroup[],
+  rawEmail: string,
+): Promise<void> {
+  const email = normalizeETransferEmail(rawEmail);
+  const groupsToUpdate = groups.filter((group) =>
+    group.members.some((m) => m.uid === uid && (m.eTransferEmail || '') !== email),
+  );
+  if (groupsToUpdate.length === 0) return;
+
+  const batch = writeBatch(db);
+  for (const group of groupsToUpdate) {
+    const updatedMembers = group.members.map((m) =>
+      m.uid === uid ? { ...m, eTransferEmail: email } : m,
+    );
+    batch.update(doc(db, 'groups', group.id), {
+      members: updatedMembers,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'groups');
+  }
+}
+
 export async function createGroup(params: {
   ownerUid: string;
   ownerDisplayName: string;
+  ownerETransferEmail?: string;
   name: string;
   category: GroupCategory;
   currency: CurrencySymbol;
@@ -352,12 +397,16 @@ export async function createGroup(params: {
   const groupId = generateId('grp');
   const inviteCode = generateInviteCode(7);
   const safeName = params.name.trim().slice(0, 80) || 'New Group';
+  const normalizedEmail = params.ownerETransferEmail
+    ? normalizeETransferEmail(params.ownerETransferEmail)
+    : '';
 
   const ownerMember: GroupMember = {
     id: `u_${params.ownerUid.slice(0, 14)}`,
     name: (params.ownerDisplayName.trim() || 'Me').slice(0, 60),
     uid: params.ownerUid,
     colorIndex: hashToColorIndex(params.ownerUid),
+    ...(normalizedEmail ? { eTransferEmail: normalizedEmail } : {}),
   };
 
   const manualMembers: GroupMember[] = params.manualMemberNames
@@ -403,6 +452,7 @@ export async function joinGroupByInviteCode(params: {
   rawCode: string;
   uid: string;
   displayName: string;
+  eTransferEmail?: string;
   existingGroupIds: string[];
 }): Promise<{ groupId: string; alreadyMember: boolean; groupName: string }> {
   const code = params.rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -433,11 +483,15 @@ export async function joinGroupByInviteCode(params: {
     return { groupId, alreadyMember: true, groupName };
   }
 
+  const normalizedEmail = params.eTransferEmail
+    ? normalizeETransferEmail(params.eTransferEmail)
+    : '';
   const newMember: GroupMember = {
     id: `u_${params.uid.slice(0, 14)}`,
     name: (params.displayName.trim() || 'Member').slice(0, 60),
     uid: params.uid,
     colorIndex: hashToColorIndex(params.uid),
+    ...(normalizedEmail ? { eTransferEmail: normalizedEmail } : {}),
   };
 
   try {
@@ -517,9 +571,9 @@ export async function leaveGroup(group: ExpenseGroup, uid: string): Promise<'lef
     return 'deleted';
   }
 
-  // Keep member name in historical expenses, detach uid so they are no longer linked
+  // Keep member name in historical expenses, detach uid and payment email so they are no longer linked
   const updatedMembers = group.members.map((m) =>
-    m.uid === uid ? { ...m, uid: '' } : m,
+    m.uid === uid ? { ...m, uid: '', eTransferEmail: '' } : m,
   );
 
   const path = `groups/${group.id}`;
