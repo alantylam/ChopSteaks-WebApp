@@ -80,7 +80,7 @@ function makeExpense(overrides = {}) {
   };
 }
 
-function renderGroupDetail(initialExpenses) {
+function renderGroupDetail(initialExpenses, overrides = {}) {
   return renderToStaticMarkup(
     React.createElement(GroupDetailScreen, {
       profile: makeProfile(),
@@ -90,6 +90,7 @@ function renderGroupDetail(initialExpenses) {
       onScanForGroup: () => {},
       onEditExpense: () => {},
       onToast: () => {},
+      ...overrides,
     }),
   );
 }
@@ -168,5 +169,44 @@ describe('GroupDetailScreen expense status badges', () => {
     assert.match(html, /Friday Dinner/);
     assert.match(html, /data-expense-status="open"[^>]*>Pending<\/span>/);
     assert.match(html, /data-expense-status="settled"[^>]*>Settled<\/span>/);
+  });
+
+  it('highlights only the matching expense when highlightExpenseId is provided', () => {
+    const html = renderGroupDetail(
+      [
+        makeExpense({ id: 'exp_1', description: 'Lift Tickets' }),
+        makeExpense({ id: 'exp_2', description: 'Bistro Verde Dinner' }),
+      ],
+      { highlightExpenseId: 'exp_2' },
+    );
+
+    const highlightedCount = (html.match(/data-expense-highlighted="true"/g) || []).length;
+    assert.equal(highlightedCount, 1);
+    assert.match(html, /expense-highlight-pulse/);
+    assert.match(html, /From Recent Splits/);
+  });
+
+  it('resolves and highlights the matching expense when highlightSplitId is provided', () => {
+    const html = renderGroupDetail(
+      [
+        makeExpense({ id: 'exp_1', description: 'Lift Tickets', linkedSplitId: '' }),
+        makeExpense({ id: 'exp_2', description: 'Cabin Groceries', linkedSplitId: 'spl_abc' }),
+      ],
+      { highlightSplitId: 'spl_abc' },
+    );
+
+    const highlightedCount = (html.match(/data-expense-highlighted="true"/g) || []).length;
+    assert.equal(highlightedCount, 1);
+    assert.match(html, /expense-highlight-pulse/);
+    assert.match(html, /From Recent Splits/);
+  });
+
+  it('renders custom backLabel when provided', () => {
+    const html = renderGroupDetail(
+      [makeExpense({ id: 'exp_1', description: 'Lift Tickets' })],
+      { backLabel: 'Home' },
+    );
+
+    assert.match(html, />Home<\/span>/);
   });
 });

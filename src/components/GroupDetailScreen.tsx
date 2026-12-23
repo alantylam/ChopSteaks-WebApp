@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion, type PanInfo } from 'framer-motion';
 import {
   ArrowLeft,
@@ -50,6 +50,9 @@ interface GroupDetailScreenProps {
   profile: UserProfile;
   group: ExpenseGroup;
   initialExpenses?: GroupExpense[];
+  highlightExpenseId?: string;
+  highlightSplitId?: string;
+  backLabel?: string;
   onBack: () => void;
   onScanForGroup: (groupId: string) => void;
   onEditExpense: (groupId: string, expense: GroupExpense) => void | Promise<void>;
@@ -85,6 +88,9 @@ export function GroupDetailScreen({
   profile,
   group,
   initialExpenses,
+  highlightExpenseId,
+  highlightSplitId,
+  backLabel,
   onBack,
   onScanForGroup,
   onEditExpense,
@@ -101,6 +107,25 @@ export function GroupDetailScreen({
   const [copiedEmailKey, setCopiedEmailKey] = useState<string | null>(null);
   const [openingExpenseId, setOpeningExpenseId] = useState<string | null>(null);
   const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+  const expenseRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const lastTriggeredHighlightRef = useRef<string | null>(null);
+
+  const resolvedHighlightId = useMemo(() => {
+    if (highlightExpenseId && expenses.some((e) => !e.isSettlement && e.id === highlightExpenseId)) {
+      return highlightExpenseId;
+    }
+    if (highlightSplitId) {
+      const matched = expenses.find(
+        (e) => !e.isSettlement && e.linkedSplitId === highlightSplitId,
+      );
+      if (matched) return matched.id;
+    }
+    return highlightExpenseId || null;
+  }, [expenses, highlightExpenseId, highlightSplitId]);
+
+  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(
+    () => resolvedHighlightId,
+  );
 
   const handleOpenExpense = async (exp: GroupExpense) => {
     if (exp.isSettlement || openingExpenseId) return;
@@ -161,13 +186,48 @@ export function GroupDetailScreen({
   );
 
   useEffect(() => {
-    setLoadingExpenses(true);
+    if (initialExpenses === undefined) {
+      setLoadingExpenses(true);
+    }
     const unsub = subscribeGroupExpenses(group.id, (list) => {
       setExpenses(list);
       setLoadingExpenses(false);
     });
     return unsub;
   }, [group.id]);
+
+  useEffect(() => {
+    if (!resolvedHighlightId) {
+      lastTriggeredHighlightRef.current = null;
+      setActiveHighlightId(null);
+      return;
+    }
+
+    const targetExists = expenses.some(
+      (e) => !e.isSettlement && e.id === resolvedHighlightId,
+    );
+    if (!targetExists) return;
+
+    const triggerKey = `${group.id}:${highlightExpenseId || ''}:${highlightSplitId || ''}:${resolvedHighlightId}`;
+    if (lastTriggeredHighlightRef.current === triggerKey) return;
+    lastTriggeredHighlightRef.current = triggerKey;
+
+    setTabState((prev) => (prev[0] === 'expenses' ? prev : ['expenses', 0]));
+    setActiveHighlightId(resolvedHighlightId);
+
+    const rafId = window.requestAnimationFrame(() => {
+      const row = expenseRowRefs.current.get(resolvedHighlightId);
+      row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const timer = window.setTimeout(() => {
+      setActiveHighlightId((curr) => (curr === resolvedHighlightId ? null : curr));
+    }, 2800);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+    };
+  }, [group.id, resolvedHighlightId, expenses, highlightExpenseId, highlightSplitId]);
 
   const { totalSpendCents, balances } = useMemo(
     () => computeGroupBalances(group.members, expenses),
@@ -355,7 +415,7 @@ export function GroupDetailScreen({
           <span className="w-9 h-9 rounded-full cupertino-card inline-flex items-center justify-center">
             <ArrowLeft className="w-4 h-4" />
           </span>
-          <span className="hidden sm:inline">Groups</span>
+          <span className="hidden sm:inline">{backLabel || 'Groups'}</span>
         </button>
 
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -581,9 +641,18 @@ export function GroupDetailScreen({
                     const isOpening = openingExpenseId === exp.id;
                     const canEdit = !exp.isSettlement;
                     const isSettled = !exp.isSettlement && expenseStatuses.get(exp.id) === 'settled';
+                    const isHighlighted = !exp.isSettlement && activeHighlightId === exp.id;
                     return (
                       <div
                         key={exp.id}
+                        ref={(el) => {
+                          if (el) {
+                            expenseRowRefs.current.set(exp.id, el);
+                          } else {
+                            expenseRowRefs.current.delete(exp.id);
+                          }
+                        }}
+                        data-expense-highlighted={isHighlighted ? 'true' : undefined}
                         role={canEdit ? 'button' : undefined}
                         tabIndex={canEdit ? 0 : undefined}
                         aria-label={canEdit ? `Edit ${exp.description}` : undefined}
@@ -601,7 +670,9 @@ export function GroupDetailScreen({
                         className={`rounded-[22px] p-4 flex items-center justify-between gap-3 transition-colors ${
                           exp.isSettlement
                             ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border border-[#2D7A5E]/20 dark:border-emerald-800/50'
-                            : 'cupertino-card cursor-pointer hover:border-[#1C1917]/15 dark:hover:border-white/15'
+                            : `cupertino-card cursor-pointer hover:border-[#1C1917]/15 dark:hover:border-white/15${
+                                isHighlighted ? ' expense-highlight-pulse' : ''
+                              }`
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -618,13 +689,18 @@ export function GroupDetailScreen({
                           )}
 
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
                                 {exp.description}
                               </h3>
                               {exp.isSettlement && (
                                 <span className="px-2 py-0.5 rounded-full bg-[#2D7A5E]/15 dark:bg-emerald-900 text-[#2D7A5E] dark:text-emerald-200 text-[10px] font-bold shrink-0">
                                   Settlement
+                                </span>
+                              )}
+                              {isHighlighted && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] text-[10px] font-semibold shrink-0">
+                                  From Recent Splits
                                 </span>
                               )}
                             </div>

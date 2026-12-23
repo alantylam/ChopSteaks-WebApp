@@ -11,6 +11,7 @@ import {
 import appIcon from './assets/app-icon.png';
 import { auth } from './lib/firebase';
 import {
+  deleteGroupExpense,
   deleteReceiptSplit,
   ensureUserProfile,
   getReceiptSplit,
@@ -294,11 +295,52 @@ function ChopSteaksApp() {
     }
   };
 
+  const handleOpenGroupSplitFromHome = useCallback(
+    (split: ReceiptSplit) => {
+      const gid = split.groupId?.trim();
+      const targetGroup = gid ? groups.find((g) => g.id === gid) : undefined;
+      if (!gid || !targetGroup) {
+        setRoute({ view: 'quick-split', splitId: split.id });
+        return;
+      }
+      const groupExpenses = groupExpensesByGroupId[gid];
+      const linkedExpense = groupExpenses?.find(
+        (e) => !e.isSettlement && e.linkedSplitId === split.id,
+      );
+      if (groupExpenses !== undefined && !linkedExpense) {
+        setRoute({ view: 'quick-split', splitId: split.id });
+        return;
+      }
+      setRoute({
+        view: 'group-detail',
+        groupId: gid,
+        highlightExpenseId: linkedExpense?.id,
+        highlightSplitId: split.id,
+        fromHome: true,
+      });
+    },
+    [groups, groupExpensesByGroupId],
+  );
+
+  const pendingDeleteLinkedExpense = useMemo(() => {
+    const gid = pendingDeleteSplit?.groupId?.trim();
+    if (!pendingDeleteSplit || !gid) return null;
+    return (
+      (groupExpensesByGroupId[gid] || []).find(
+        (e) => !e.isSettlement && e.linkedSplitId === pendingDeleteSplit.id,
+      ) || null
+    );
+  }, [pendingDeleteSplit, groupExpensesByGroupId]);
+
   const handleConfirmDeleteSplit = async () => {
     if (!pendingDeleteSplit) return;
     const target = pendingDeleteSplit;
+    const linkedExpense = pendingDeleteLinkedExpense;
     setPendingDeleteSplit(null);
     try {
+      if (linkedExpense) {
+        await deleteGroupExpense(linkedExpense.groupId, linkedExpense.id);
+      }
       await deleteReceiptSplit(target.id);
       showToast(`Deleted "${target.title}".`);
     } catch (err) {
@@ -512,6 +554,7 @@ function ChopSteaksApp() {
                         : {}),
                     });
                   }}
+                  onOpenGroupSplit={handleOpenGroupSplitFromHome}
                   onOpenGroups={() => setRoute({ view: 'groups' })}
                   onOpenGroupDetail={(groupId) =>
                     setRoute({ view: 'group-detail', groupId })
@@ -596,7 +639,13 @@ function ChopSteaksApp() {
                 <GroupDetailScreen
                   profile={profile}
                   group={activeGroup}
-                  onBack={() => setRoute({ view: 'groups' })}
+                  initialExpenses={groupExpensesByGroupId[activeGroup.id]}
+                  highlightExpenseId={route.highlightExpenseId}
+                  highlightSplitId={route.highlightSplitId}
+                  backLabel={route.fromHome ? 'Home' : 'Groups'}
+                  onBack={() =>
+                    setRoute(route.fromHome ? { view: 'home' } : { view: 'groups' })
+                  }
                   onScanForGroup={(groupId) =>
                     setRoute({
                       view: 'quick-split',
@@ -686,7 +735,9 @@ function ChopSteaksApp() {
               Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
             </h2>
             <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
-              This permanently removes this receipt split from your history.
+              {pendingDeleteLinkedExpense
+                ? 'This permanently removes this receipt split and its linked expense from the group ledger.'
+                : 'This permanently removes this receipt split from your history.'}
             </p>
             <div className="grid grid-cols-2 gap-2.5 mt-6">
               <button

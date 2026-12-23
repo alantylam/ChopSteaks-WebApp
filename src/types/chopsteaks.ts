@@ -247,7 +247,13 @@ export interface SettlementTransfer {
 export type AppRoute =
   | { view: 'home' }
   | { view: 'groups' }
-  | { view: 'group-detail'; groupId: string }
+  | {
+      view: 'group-detail';
+      groupId: string;
+      highlightExpenseId?: string;
+      highlightSplitId?: string;
+      fromHome?: boolean;
+    }
   | {
       view: 'quick-split';
       splitId?: string;

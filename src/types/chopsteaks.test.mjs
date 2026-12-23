@@ -11,6 +11,15 @@ test('getActiveMainTab maps routes to the correct primary navigation tab', () =>
   assert.equal(getActiveMainTab({ view: 'group-detail', groupId: 'g1' }), 'groups');
   assert.equal(
     getActiveMainTab({
+      view: 'group-detail',
+      groupId: 'g1',
+      highlightExpenseId: 'exp_1',
+      fromHome: true,
+    }),
+    'groups',
+  );
+  assert.equal(
+    getActiveMainTab({
       view: 'quick-split',
       preselectedGroupId: 'g1',
       initialEntryMode: 'itemized',
