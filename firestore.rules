@@ -71,6 +71,7 @@ service cloud.firestore {
         'billDisplayName',
         'defaultCurrency',
         'defaultTipPercent',
+        'eTransferEmail',
         'createdAt',
         'updatedAt'
       ])
@@ -83,6 +84,7 @@ service cloud.firestore {
       && data.billDisplayName is string && data.billDisplayName.size() >= 1 && data.billDisplayName.size() <= 60
       && isValidCurrency(data.defaultCurrency)
       && isValidTipPreset(data.defaultTipPercent)
+      && (!('eTransferEmail' in data) || (data.eTransferEmail is string && data.eTransferEmail.size() <= 254))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -266,6 +268,7 @@ service cloud.firestore {
           'billDisplayName',
           'defaultCurrency',
           'defaultTipPercent',
+          'eTransferEmail',
           'updatedAt'
         ]);
 

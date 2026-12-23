@@ -42,6 +42,11 @@
           "minimum": 0,
           "maximum": 100
         },
+        "eTransferEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Optional Interac e-Transfer email address for settling up balances (synced to shared group member entries)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -179,7 +184,7 @@
         },
         "members": {
           "type": "array",
-          "description": "Unified list of synced and manual group members (1 to 30)."
+          "description": "Unified list of synced and manual group members (1 to 30). Synced members may include an optional eTransferEmail."
         },
         "inviteCode": {
           "type": "string",

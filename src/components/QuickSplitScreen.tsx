@@ -450,9 +450,24 @@ export function QuickSplitScreen({
 
   // Share breakdown
   const handleShareBreakdown = async () => {
+    const payerParticipant = participants.find((p) => p.id === paidById);
+    const activeGroup = selectedGroupId
+      ? groups.find((g) => g.id === selectedGroupId)
+      : undefined;
+    const linkedMember =
+      activeGroup && payerParticipant?.linkedMemberId
+        ? activeGroup.members.find((m) => m.id === payerParticipant.linkedMemberId)
+        : undefined;
+    const payerETransferEmail =
+      linkedMember?.eTransferEmail?.trim() ||
+      (payerParticipant?.id === 'me' || linkedMember?.uid === profile.uid
+        ? profile.eTransferEmail?.trim() || ''
+        : '');
+
     const text = formatSplitShareText(
       { title: title.trim() || 'Receipt Split', currency, paidById },
       calc,
+      { payerETransferEmail },
     );
     try {
       if (navigator.share) {

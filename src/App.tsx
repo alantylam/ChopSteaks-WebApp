@@ -435,12 +435,13 @@ function ChopSteaksApp() {
                       preselectedGroupId: groupId,
                     })
                   }
+                  onOpenSettings={() => setRoute({ view: 'settings' })}
                   onToast={showToast}
                 />
               )}
 
               {route.view === 'settings' && (
-                <SettingsScreen profile={profile} onToast={showToast} />
+                <SettingsScreen profile={profile} groups={groups} onToast={showToast} />
               )}
             </motion.div>
           </AnimatePresence>

@@ -37,6 +37,7 @@ function makeProfile(overrides = {}) {
     billDisplayName: 'Alice',
     defaultCurrency: '$',
     defaultTipPercent: 18,
+    eTransferEmail: '',
     createdAtMs: 1,
     updatedAtMs: 1,
     ...overrides,
@@ -87,6 +88,7 @@ function renderSettings(profileOverrides = {}) {
   return renderToStaticMarkup(
     React.createElement(SettingsScreen, {
       profile: makeProfile(profileOverrides),
+      groups: [],
       onToast: () => {},
     }),
   );

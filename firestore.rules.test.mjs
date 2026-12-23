@@ -703,6 +703,39 @@ describe('Additional firestore.rules coverage', () => {
       }),
     );
   });
+
+  it('allows owner to set, update, and clear eTransferEmail and rejects invalid values', async () => {
+    const dbA = verifiedDb('userA');
+    const refA = doc(dbA, 'users', 'userA');
+    await assertSucceeds(setDoc(refA, makeProfile('userA', { eTransferEmail: 'alice@example.ca' })));
+
+    await assertSucceeds(
+      updateDoc(refA, {
+        eTransferEmail: 'alice.pay@example.ca',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(refA, {
+        eTransferEmail: '',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Reject oversized or non-string eTransferEmail
+    await assertFails(
+      updateDoc(refA, {
+        eTransferEmail: `${'a'.repeat(250)}@example.ca`,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(refA, {
+        eTransferEmail: 12345,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
 });
 
 

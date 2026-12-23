@@ -34,6 +34,7 @@ const firebaseState = (globalThis.__chopsteaksMockFirebase ??= {
       }),
     );
   },
+  signOutUser: async () => {},
 });
 
 mock.module('./firebase', () => firebaseState);
@@ -89,6 +90,7 @@ mock.module('firebase/firestore', () => ({
 const {
   addGroupExpense,
   addManualMemberToGroup,
+  createGroup,
   ensureUserProfile,
   joinGroupByInviteCode,
   leaveGroup,
@@ -96,6 +98,7 @@ const {
   saveReceiptSplit,
   subscribeUserProfile,
   subscribeUserSplits,
+  syncMemberETransferEmailAcrossGroups,
   updateUserProfile,
 } = await import('./firestoreService.ts');
 
@@ -428,5 +431,59 @@ describe('firestoreService', () => {
         { id: 's3', tipPercent: 100 },
       ],
     );
+  });
+
+  it('normalizes eTransferEmail on updateUserProfile, propagates on create/join, clears on leave, and syncs across groups', async () => {
+    await updateUserProfile('u1', { eTransferEmail: '  Alan.Pay@Example.CA ' });
+    assert.equal(calls.updateDoc[0].data.eTransferEmail, 'alan.pay@example.ca');
+
+    await createGroup({
+      ownerUid: 'u1',
+      ownerDisplayName: 'Alan',
+      ownerETransferEmail: '  Alan@Example.CA ',
+      name: 'Whistler',
+      category: 'Trip',
+      currency: 'C$',
+      manualMemberNames: ['Guest'],
+    });
+    assert.equal(calls.batchSet[0].data.members[0].eTransferEmail, 'alan@example.ca');
+    assert.equal('eTransferEmail' in calls.batchSet[0].data.members[1], false);
+
+    resetMocks();
+    getDocResults.set('inviteCodes/ABC2345', { groupId: 'g1', groupName: 'Trip' });
+    await joinGroupByInviteCode({
+      rawCode: 'ABC2345',
+      uid: 'u3',
+      displayName: 'Cara',
+      eTransferEmail: '  Cara@Example.CA ',
+      existingGroupIds: [],
+    });
+    assert.equal(calls.updateDoc[0].data.members.items[0].eTransferEmail, 'cara@example.ca');
+
+    resetMocks();
+    const gWithEmail = makeGroup({
+      members: [
+        { id: 'm1', name: 'Alice', uid: 'u1', colorIndex: 0, eTransferEmail: 'old@example.ca' },
+        { id: 'm2', name: 'Bob', uid: 'u2', colorIndex: 1, eTransferEmail: 'bob@example.ca' },
+        { id: 'm3', name: 'Guest', uid: '', colorIndex: 2 },
+      ],
+    });
+    const gAlreadySynced = makeGroup({
+      id: 'g2',
+      members: [
+        { id: 'm1', name: 'Alice', uid: 'u1', colorIndex: 0, eTransferEmail: 'new@example.ca' },
+      ],
+    });
+    await syncMemberETransferEmailAcrossGroups('u1', [gWithEmail, gAlreadySynced], '  New@Example.CA ');
+    assert.equal(calls.batchCommit, 1);
+    assert.equal(calls.batchUpdate.length, 1);
+    assert.equal(calls.batchUpdate[0].ref.path, 'groups/g1');
+    assert.equal(calls.batchUpdate[0].data.members[0].eTransferEmail, 'new@example.ca');
+    assert.equal(calls.batchUpdate[0].data.members[1].eTransferEmail, 'bob@example.ca');
+
+    resetMocks();
+    assert.equal(await leaveGroup(gWithEmail, 'u2'), 'left');
+    assert.equal(calls.updateDoc[0].data.members[1].uid, '');
+    assert.equal(calls.updateDoc[0].data.members[1].eTransferEmail, '');
   });
 });

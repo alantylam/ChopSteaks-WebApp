@@ -79,6 +79,7 @@ export function GroupsScreen({
       const groupId = await createGroup({
         ownerUid: profile.uid,
         ownerDisplayName: profile.billDisplayName || profile.displayName,
+        ownerETransferEmail: profile.eTransferEmail,
         name: groupName.trim(),
         category,
         currency,
@@ -108,6 +109,7 @@ export function GroupsScreen({
         rawCode: inviteCodeInput,
         uid: profile.uid,
         displayName: profile.billDisplayName || profile.displayName,
+        eTransferEmail: profile.eTransferEmail,
         existingGroupIds: groups.map((g) => g.id),
       });
       setInviteCodeInput('');
