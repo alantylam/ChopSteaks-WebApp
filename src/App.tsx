@@ -21,7 +21,13 @@ import {
   subscribeUserSplits,
   updateSplitSettlement,
 } from './lib/firestoreService';
-import { computeLinkedSplitStatuses, hashToColorIndex } from './lib/math';
+import {
+  computeLinkedSplitStatuses,
+  computeSplitBreakdown,
+  computeSplitSettlementSummary,
+  hashToColorIndex,
+  toggleParticipantSettlement,
+} from './lib/math';
 import {
   getActiveMainTab,
   type AppRoute,
@@ -295,6 +301,55 @@ function ChopSteaksApp() {
     }
   };
 
+  const handleToggleParticipantSettled = async (
+    split: ReceiptSplit,
+    participantId: string,
+  ) => {
+    if (split.groupId?.trim()) return;
+    const participant = split.participants.find((p) => p.id === participantId);
+    if (!participant || participantId === split.paidById) return;
+
+    const calc = computeSplitBreakdown({
+      participants: split.participants,
+      items: split.items,
+      taxCents: split.taxCents,
+      tipCents: split.tipCents,
+      feesCents: split.feesCents ?? 0,
+      paidById: split.paidById,
+    });
+    const summary = computeSplitSettlementSummary({
+      participants: split.participants,
+      paidById: split.paidById,
+      status: split.status,
+      settledParticipantIds: split.settledParticipantIds,
+      calc,
+    });
+    const { settledParticipantIds: nextIds, status: nextStatus } =
+      toggleParticipantSettlement({
+        participantId,
+        currentSettledIds: summary.settledIds,
+        owingIds: summary.owingIds,
+        paidById: split.paidById,
+      });
+
+    try {
+      await updateSplitSettlement(split.id, nextIds, nextStatus);
+      if (nextStatus === 'settled' && split.status === 'open') {
+        showToast(`All participants settled on "${split.title}"!`);
+      } else {
+        showToast(
+          nextIds.includes(participantId)
+            ? `Marked ${participant.name} as settled.`
+            : `Marked ${participant.name} as unpaid.`,
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Could not update settlement status.',
+      );
+    }
+  };
+
   const handleOpenGroupSplitFromHome = useCallback(
     (split: ReceiptSplit) => {
       const gid = split.groupId?.trim();
@@ -565,7 +620,9 @@ function ChopSteaksApp() {
                   }}
                   onOpenSettings={() => setRoute({ view: 'settings' })}
                   onToggleSplitStatus={handleToggleSplitStatus}
+                  onToggleParticipantSettled={handleToggleParticipantSettled}
                   onDeleteSplit={(split) => setPendingDeleteSplit(split)}
+                  onToast={showToast}
                 />
               )}
 

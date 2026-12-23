@@ -1,11 +1,16 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  ArrowRight,
   Camera,
+  Check,
   ChevronRight,
+  Copy,
   Plus,
   Receipt,
   ScanLine,
   Trash2,
+  Users,
 } from 'lucide-react';
 import type {
   ExpenseGroup,
@@ -18,8 +23,9 @@ import {
   formatCents,
   formatRelativeTime,
   getFirstName,
+  isCurrentUserParticipant,
 } from '../lib/math';
-import { AvatarStack, GroupCategoryBadge } from './AvatarBadge';
+import { GroupCategoryBadge } from './AvatarBadge';
 import {
   APPLE_EASE,
   APPLE_SPRING,
@@ -27,12 +33,15 @@ import {
   TiltHeroCard,
 } from './MotionPrimitives';
 
+type HomeSplitFilter = 'open' | 'all' | 'settled';
+
 interface HomeScreenProps {
   profile: UserProfile;
   splits: ReceiptSplit[];
   groups: ExpenseGroup[];
   groupSplitStatuses?: Readonly<Record<string, 'open' | 'settled'>>;
   loading: boolean;
+  initialFilter?: HomeSplitFilter;
   onOpenQuickSplit: (opts?: { splitId?: string; autoScan?: boolean }) => void;
   onOpenGroupSplit?: (split: ReceiptSplit) => void;
   onOpenGroups: () => void;
@@ -40,7 +49,9 @@ interface HomeScreenProps {
   onOpenCreateGroup: () => void;
   onOpenSettings: () => void;
   onToggleSplitStatus: (split: ReceiptSplit) => void;
+  onToggleParticipantSettled?: (split: ReceiptSplit, participantId: string) => void;
   onDeleteSplit: (split: ReceiptSplit) => void;
+  onToast?: (message: string) => void;
 }
 
 export function HomeScreen({
@@ -49,14 +60,18 @@ export function HomeScreen({
   groups,
   groupSplitStatuses,
   loading,
+  initialFilter = 'open',
   onOpenQuickSplit,
   onOpenGroupSplit,
   onOpenGroups,
   onOpenGroupDetail,
   onOpenCreateGroup,
   onToggleSplitStatus,
+  onToggleParticipantSettled,
   onDeleteSplit,
+  onToast,
 }: HomeScreenProps) {
+  const [filter, setFilter] = useState<HomeSplitFilter>(initialFilter);
   const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
   const getEffectiveStatus = (split: ReceiptSplit): 'open' | 'settled' =>
     split.groupId?.trim() && groupSplitStatuses?.[split.id]
@@ -64,10 +79,39 @@ export function HomeScreen({
       : split.status;
   const openSplits = splits.filter((s) => getEffectiveStatus(s) === 'open');
   const settledSplits = splits.filter((s) => getEffectiveStatus(s) === 'settled');
+  const visibleSplits =
+    filter === 'open' ? openSplits : filter === 'settled' ? settledSplits : splits;
   const openTotalCents = openSplits.reduce((sum, s) => sum + s.totalCents, 0);
   const settledPercent =
     splits.length > 0 ? Math.round((settledSplits.length / splits.length) * 100) : 100;
   const firstName = getFirstName(profile.billDisplayName || profile.displayName);
+
+  const handleCopyReminder = async (
+    split: ReceiptSplit,
+    recipientName: string,
+    amountCents: number,
+  ) => {
+    const payer = split.participants.find((p) => p.id === split.paidById);
+    const payerIsCurrentUser = payer
+      ? isCurrentUserParticipant(payer, profile.uid)
+      : false;
+    const payerEmail = payerIsCurrentUser ? profile.eTransferEmail?.trim() || '' : '';
+    const amountLabel = formatCents(amountCents, split.currency);
+    const message = `Hi ${recipientName}, quick reminder for ${split.title}: ${amountLabel}${
+      payerEmail ? ` via Interac e-Transfer to ${payerEmail}` : ''
+    }.`;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(message);
+        onToast?.(`Copied reminder for ${recipientName} (${amountLabel})`);
+      } else {
+        onToast?.(`Reminder: ${recipientName} owes ${amountLabel}`);
+      }
+    } catch {
+      onToast?.(`Reminder: ${recipientName} owes ${amountLabel}`);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-28 md:pb-14">
@@ -184,18 +228,51 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* Recent Splits Editorial Card Stack */}
+      {/* Splits Action Queue (Title-less Segmented Control) */}
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-            Recent Splits
-          </h2>
-          {splits.length > 0 && (
-            <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E] font-money">
-              {splits.length} total
-            </span>
-          )}
-        </div>
+        {!loading && splits.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Filter splits"
+            className="grid grid-cols-3 p-1 rounded-full bg-[#F1EFEA] dark:bg-[#25221E] border border-[#1C1917]/[0.07] dark:border-white/[0.08] mb-3.5"
+          >
+            {(
+              [
+                { key: 'open', label: 'Open', count: openSplits.length, showDot: true },
+                { key: 'all', label: 'All', count: splits.length, showDot: false },
+                { key: 'settled', label: 'Settled', count: settledSplits.length, showDot: false },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-filter-tab={tab.key}
+                  onClick={() => setFilter(tab.key)}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                    active
+                      ? 'bg-[#FFFFFF] dark:bg-[#1D1B18] text-[#1C1917] dark:text-[#F5F5F4] shadow-[0_1px_3px_rgba(28,25,23,0.1)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.45)] border-[#1C1917]/[0.06] dark:border-white/[0.08]'
+                      : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] border-transparent'
+                  }`}
+                >
+                  {tab.showDot && tab.count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[#D96B52] shrink-0"
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                  <span className={`font-money text-[11px] ${active ? 'opacity-70' : 'opacity-60'}`}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {loading ? (
           <div className="space-y-3">
@@ -232,9 +309,28 @@ export function HomeScreen({
               Scan your first receipt
             </motion.button>
           </motion.div>
+        ) : visibleSplits.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: APPLE_EASE }}
+            className="cupertino-card rounded-[24px] p-7 text-center"
+          >
+            <div className="w-11 h-11 mx-auto rounded-full bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300 flex items-center justify-center mb-2.5">
+              <Check className="w-5 h-5" />
+            </div>
+            <h3 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+              {filter === 'open' ? 'All caught up!' : 'No settled splits yet'}
+            </h3>
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1 max-w-xs mx-auto leading-relaxed">
+              {filter === 'open'
+                ? 'Every split is settled. Switch to All or Settled to review past bills.'
+                : 'Once everyone pays up on a split, it will appear here.'}
+            </p>
+          </motion.div>
         ) : (
           <div className="space-y-3">
-            {splits.map((split, index) => {
+            {visibleSplits.map((split, index) => {
               const isSettled = getEffectiveStatus(split) === 'settled';
               const isGroupSplit = Boolean(split.groupId?.trim());
               const linkedGroupName = isGroupSplit
@@ -248,140 +344,161 @@ export function HomeScreen({
                   onOpenQuickSplit({ splitId: split.id });
                 }
               };
-              const settlementProgressLabel = (() => {
-                if (isGroupSplit || isSettled) return '';
-                const splitCalc = computeSplitBreakdown({
-                  participants: split.participants,
-                  items: split.items,
-                  taxCents: split.taxCents,
-                  tipCents: split.tipCents,
-                  feesCents: split.feesCents ?? 0,
-                  paidById: split.paidById,
-                });
-                const summary = computeSplitSettlementSummary({
-                  participants: split.participants,
-                  paidById: split.paidById,
-                  status: split.status,
-                  settledParticipantIds: split.settledParticipantIds,
-                  calc: splitCalc,
-                });
-                if (summary.settledCount > 0 && summary.settledCount < summary.owingCount) {
-                  return ` · ${summary.settledCount}/${summary.owingCount} paid`;
-                }
-                return '';
-              })();
-              return (
-                <motion.div
-                  key={split.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.35,
-                    delay: Math.min(index * 0.04, 0.24),
-                    ease: APPLE_EASE,
-                  }}
-                  whileHover={{ y: -1.5 }}
-                  data-split-action={opensGroupDetail ? 'group-detail' : 'quick-split'}
-                  onClick={handleOpenSplit}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleOpenSplit();
-                    }
-                  }}
-                  className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] px-4 py-3.5 sm:px-5 sm:py-4 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    {/* Left: Circular Icon + Title & Metadata */}
-                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      <span
-                        className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
-                          isSettled
-                            ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
-                            : 'bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
-                        }`}
-                      >
-                        <Receipt className="w-5 h-5" />
-                      </span>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                            {split.title}
-                          </h3>
-                          <span
-                            data-split-kind={isGroupSplit ? 'group' : 'quick'}
-                            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide max-w-[150px] truncate ${
-                              isGroupSplit
-                                ? 'bg-[#EEF2F6] dark:bg-sky-950/50 text-[#3B5978] dark:text-sky-300 border border-[#3B5978]/15 dark:border-sky-400/20'
-                                : 'bg-[#F5F3EE] dark:bg-white/[0.07] text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.08] dark:border-white/[0.08]'
-                            }`}
-                          >
-                            {isGroupSplit
-                              ? linkedGroupName
-                                ? `Group · ${linkedGroupName}`
-                                : 'Group'
-                              : 'Quick'}
-                          </span>
+              if (isGroupSplit) {
+                return (
+                  <motion.div
+                    key={split.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.35,
+                      delay: Math.min(index * 0.04, 0.24),
+                      ease: APPLE_EASE,
+                    }}
+                    whileHover={{ y: -1.5 }}
+                    data-split-action={opensGroupDetail ? 'group-detail' : 'quick-split'}
+                    onClick={handleOpenSplit}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenSplit();
+                      }
+                    }}
+                    className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] p-4 sm:p-5 space-y-3 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[#EEF2F6] dark:bg-sky-950/50 text-[#3B5978] dark:text-sky-300">
+                          <Users className="w-[18px] h-[18px]" />
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                              {split.title}
+                            </h3>
+                            <span
+                              data-split-kind="group"
+                              className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide max-w-[150px] truncate bg-[#EEF2F6] dark:bg-sky-950/50 text-[#3B5978] dark:text-sky-300 border border-[#3B5978]/15 dark:border-sky-400/20"
+                            >
+                              {linkedGroupName ? `Group · ${linkedGroupName}` : 'Group'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                            {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
+                            {formatRelativeTime(split.updatedAtMs)}
+                          </p>
                         </div>
-                        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
-                          {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
-                          {formatRelativeTime(split.updatedAtMs)}
-                          {settlementProgressLabel}
-                        </p>
                       </div>
-                    </div>
 
-                    {/* Center: Avatar Stack (desktop & wider phones) */}
-                    <div className="hidden xs:flex sm:flex items-center shrink-0">
-                      <AvatarStack people={split.participants} maxVisible={4} size="xs" />
-                    </div>
-
-                    {/* Right: Amount + Status Pill + Delete */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                           {formatCents(split.totalCents, split.currency)}
                         </div>
-                        {isGroupSplit ? (
-                          <span
-                            data-status-readonly="true"
-                            title="Group expense status is managed inside the group"
-                            className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                              isSettled
-                                ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]'
-                                : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
-                            }`}
-                          >
-                            {isSettled ? 'Settled' : 'Pending'}
-                          </span>
-                        ) : (
+                        <span
+                          data-status-readonly="true"
+                          title="Group expense status is managed inside the group"
+                          className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            isSettled
+                              ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]'
+                              : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                          }`}
+                        >
+                          {isSettled ? 'Settled' : 'Pending'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[#1C1917]/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                      <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">
+                        Managed in group
+                      </span>
+                      <button
+                        type="button"
+                        data-open-group-cta="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenSplit();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#EEF2F6] hover:bg-[#E2E8F0] dark:bg-sky-950/50 dark:hover:bg-sky-900/50 text-[#3B5978] dark:text-sky-300 transition-colors cursor-pointer"
+                      >
+                        <span>Open in {linkedGroupName || 'Group'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </motion.div>
+                );
+              }
+
+              if (isSettled) {
+                return (
+                  <motion.div
+                    key={split.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.35,
+                      delay: Math.min(index * 0.04, 0.24),
+                      ease: APPLE_EASE,
+                    }}
+                    whileHover={{ y: -1.5 }}
+                    data-split-action="quick-split"
+                    onClick={handleOpenSplit}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenSplit();
+                      }
+                    }}
+                    className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] px-4 py-3.5 sm:px-5 sm:py-4 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300">
+                          <Check className="w-[18px] h-[18px]" />
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                              {split.title}
+                            </h3>
+                            <span
+                              data-split-kind="quick"
+                              className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-[#F5F3EE] dark:bg-white/[0.07] text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                            >
+                              Quick
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                            {split.items.length} item{split.items.length === 1 ? '' : 's'} ·{' '}
+                            {formatRelativeTime(split.updatedAtMs)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                            {formatCents(split.totalCents, split.currency)}
+                          </div>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onToggleSplitStatus(split);
                             }}
-                            className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                              isSettled
-                                ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD] hover:bg-[#E7E3DC] dark:hover:bg-[#35312C]'
-                                : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30'
-                            }`}
+                            className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD] hover:bg-[#E7E3DC] dark:hover:bg-[#35312C]"
                           >
-                            {isSettled ? 'Settled' : 'Pending'}
+                            Settled
                           </button>
-                        )}
-                      </div>
+                        </div>
 
-                      {isGroupSplit ? (
-                        <span
-                          aria-hidden="true"
-                          data-delete-spacer="true"
-                          className="w-8 h-8 shrink-0"
-                        />
-                      ) : (
                         <button
                           type="button"
                           aria-label={`Delete ${split.title}`}
@@ -393,8 +510,229 @@ export function HomeScreen({
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
-                      )}
+                      </div>
                     </div>
+                  </motion.div>
+                );
+              }
+
+              const splitCalc = computeSplitBreakdown({
+                participants: split.participants,
+                items: split.items,
+                taxCents: split.taxCents,
+                tipCents: split.tipCents,
+                feesCents: split.feesCents ?? 0,
+                paidById: split.paidById,
+              });
+              const summary = computeSplitSettlementSummary({
+                participants: split.participants,
+                paidById: split.paidById,
+                status: split.status,
+                settledParticipantIds: split.settledParticipantIds,
+                calc: splitCalc,
+              });
+              const owingRows = splitCalc.perPerson.filter(
+                (r) => !r.isPayer && r.totalCents > 0,
+              );
+              const unpaidRows = owingRows.filter(
+                (r) => !summary.settledSet.has(r.participant.id),
+              );
+              const firstUnpaid = unpaidRows[0];
+              const progressPct =
+                summary.owingCount > 0
+                  ? Math.round((summary.settledCount / summary.owingCount) * 100)
+                  : 0;
+
+              return (
+                <motion.div
+                  key={split.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.35,
+                    delay: Math.min(index * 0.04, 0.24),
+                    ease: APPLE_EASE,
+                  }}
+                  whileHover={{ y: -1.5 }}
+                  data-split-action="quick-split"
+                  onClick={handleOpenSplit}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenSplit();
+                    }
+                  }}
+                  className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] p-4 sm:p-5 space-y-3 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]">
+                        <Receipt className="w-[18px] h-[18px]" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="font-display text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                            {split.title}
+                          </h3>
+                          <span
+                            data-split-kind="quick"
+                            className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-[#F5F3EE] dark:bg-white/[0.07] text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                          >
+                            Quick
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                          {summary.owingCount > 0
+                            ? `${summary.settledCount}/${summary.owingCount} paid · ${formatRelativeTime(split.updatedAtMs)}`
+                            : `${split.items.length} item${split.items.length === 1 ? '' : 's'} · ${formatRelativeTime(split.updatedAtMs)}`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2 shrink-0">
+                      <div className="text-right">
+                        {summary.remainingCents > 0 ? (
+                          <>
+                            <div className="font-money text-[15px] font-bold text-[#2D7A5E] dark:text-emerald-300">
+                              +{formatCents(summary.remainingCents, split.currency)} left
+                            </div>
+                            <div className="font-money text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
+                              of {formatCents(split.totalCents, split.currency)}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                              {formatCents(split.totalCents, split.currency)}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleSplitStatus(split);
+                              }}
+                              className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30"
+                            >
+                              Pending
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label={`Delete ${split.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteSplit(split);
+                        }}
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] hover:text-[#D96B52] hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {summary.owingCount > 0 && (
+                    <div className="h-1.5 rounded-full bg-[#F1EFEA] dark:bg-[#25221E] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#2D7A5E] dark:bg-emerald-400 transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  )}
+
+                  {owingRows.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {owingRows.map((row) => {
+                        const paid = summary.settledSet.has(row.participant.id);
+                        return paid ? (
+                          <button
+                            key={row.participant.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleParticipantSettled?.(split, row.participant.id);
+                            }}
+                            title={`Mark ${row.participant.name} as unpaid`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300 hover:bg-[#DCE9E1] dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{row.participant.name}</span>
+                          </button>
+                        ) : (
+                          <button
+                            key={row.participant.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleParticipantSettled?.(split, row.participant.id);
+                            }}
+                            title={`Mark ${row.participant.name} as paid`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] hover:bg-[#FADFD4] dark:hover:bg-[#D96B52]/30 transition-colors cursor-pointer"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[#D96B52]"
+                            />
+                            <span>
+                              {row.participant.name} ·{' '}
+                              <span className="font-money">
+                                {formatCents(row.totalCents, split.currency)}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="pt-2.5 border-t border-[#1C1917]/[0.07] dark:border-white/[0.08] flex items-center gap-2">
+                    {firstUnpaid ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleParticipantSettled?.(split, firstUnpaid.participant.id);
+                          }}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold bg-[#E9F1EC] hover:bg-[#DCE9E1] dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-[#2D7A5E] dark:text-emerald-300 transition-colors cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Mark {firstUnpaid.participant.name} Paid</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleCopyReminder(
+                              split,
+                              firstUnpaid.participant.name,
+                              firstUnpaid.totalCents,
+                            );
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-full text-xs font-semibold border border-[#1C1917]/[0.09] dark:border-white/[0.1] bg-[#FFFFFF] dark:bg-[#1D1B18] text-[#57534E] dark:text-[#D6D3CD] hover:border-[#1C1917]/20 dark:hover:border-white/20 transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Remind</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleSplitStatus(split);
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold bg-[#E9F1EC] hover:bg-[#DCE9E1] dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-[#2D7A5E] dark:text-emerald-300 transition-colors cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Mark Settled</span>
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               );

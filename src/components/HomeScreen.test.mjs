@@ -48,6 +48,22 @@ function makeSplit(overrides = {}) {
   };
 }
 
+function makeGroup(overrides = {}) {
+  return {
+    id: 'g1',
+    name: 'Ski Trip',
+    category: 'Trip',
+    currency: 'C$',
+    ownerUid: 'u1',
+    memberUids: ['u1'],
+    members: [{ id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 }],
+    inviteCode: 'SKI123',
+    createdAtMs: 1,
+    updatedAtMs: 1,
+    ...overrides,
+  };
+}
+
 function renderHome(splits, overrides = {}) {
   return renderToStaticMarkup(
     React.createElement(HomeScreen, {
@@ -67,59 +83,53 @@ function renderHome(splits, overrides = {}) {
   );
 }
 
-describe('HomeScreen Recent Splits badges', () => {
-  it('renders Quick badge and interactive Pending button for open standalone quick split', () => {
-    const html = renderHome([makeSplit({ id: 'spl_q_open', groupId: '', status: 'open' })]);
-
-    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
-    assert.doesNotMatch(html, /data-split-kind="group"/);
-    assert.match(html, /<button[^>]*>Pending<\/button>/);
-    assert.doesNotMatch(html, /data-status-readonly="true"/);
-  });
-
-  it('renders Quick badge and interactive Settled button for settled standalone quick split', () => {
-    const html = renderHome([makeSplit({ id: 'spl_q_settled', groupId: '', status: 'settled' })]);
-
-    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
-    assert.match(html, /<button[^>]*>Settled<\/button>/);
-    assert.doesNotMatch(html, /data-status-readonly="true"/);
-  });
-
-  it('renders Group badge and read-only Pending span for open group-linked split', () => {
-    const html = renderHome([makeSplit({ id: 'spl_g_open', groupId: 'g1', status: 'open' })]);
-
-    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
-    assert.doesNotMatch(html, /data-split-kind="quick"/);
-    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Pending<\/span>/);
-    assert.doesNotMatch(html, /<button[^>]*>Pending<\/button>/);
-  });
-
-  it('renders Group badge and read-only Settled span for settled group-linked split', () => {
-    const html = renderHome([makeSplit({ id: 'spl_g_settled', groupId: 'g1', status: 'settled' })]);
-
-    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
-    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
-    assert.doesNotMatch(html, /<button[^>]*>Settled<\/button>/);
-  });
-
-  it('renders both Quick and Group splits accurately in a mixed list', () => {
+describe('HomeScreen title-less segmented filter bar', () => {
+  it('renders Open, All, and Settled tabs with counts and omits Recent Splits and Settled History', () => {
     const html = renderHome([
-      makeSplit({ id: 'spl_1', title: 'Coffee Run', groupId: '', status: 'open' }),
-      makeSplit({ id: 'spl_2', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
+      makeSplit({ id: 'spl_open', title: 'Dinner', status: 'open' }),
+      makeSplit({ id: 'spl_settled', title: 'Coffee', status: 'settled' }),
     ]);
 
-    assert.match(html, /Coffee Run/);
-    assert.match(html, /Cabin Groceries/);
-    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
-    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
-    assert.match(html, /<button[^>]*>Pending<\/button>/);
-    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
+    assert.doesNotMatch(html, /Recent Splits/);
+    assert.doesNotMatch(html, /Settled History/);
+    assert.match(html, /role="tablist"[^>]*aria-label="Filter splits"/);
+    assert.match(html, /aria-selected="true"[^>]*data-filter-tab="open"/);
+    assert.match(html, /aria-selected="false"[^>]*data-filter-tab="all"/);
+    assert.match(html, /aria-selected="false"[^>]*data-filter-tab="settled"/);
+    // Default Open tab shows only open splits
+    assert.match(html, /Dinner/);
+    assert.doesNotMatch(html, /Coffee/);
   });
 
-  it('shows partial per-person settlement progress on open standalone quick split', () => {
+  it('shows All caught up empty state on Open tab when every split is settled', () => {
+    const html = renderHome([
+      makeSplit({ id: 'spl_done', title: 'Coffee Run', status: 'settled' }),
+    ]);
+
+    assert.match(html, /All caught up!/);
+    assert.match(html, /Switch to All or Settled to review past bills\./);
+    assert.doesNotMatch(html, /Settled History/);
+    assert.doesNotMatch(html, /Coffee Run/);
+  });
+
+  it('renders No settled splits yet on Settled tab when none are settled', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_open', title: 'Dinner', status: 'open' })],
+      { initialFilter: 'settled' },
+    );
+
+    assert.match(html, /aria-selected="true"[^>]*data-filter-tab="settled"/);
+    assert.match(html, /No settled splits yet/);
+    assert.doesNotMatch(html, /Dinner/);
+  });
+});
+
+describe('HomeScreen splits action cards', () => {
+  it('renders Quick badge, remaining owed amount, progress bar, chips, Mark Paid, Remind, and delete for open quick split', () => {
     const html = renderHome([
       makeSplit({
         id: 'spl_partial',
+        title: 'Izakaya Night',
         groupId: '',
         status: 'open',
         paidById: 'p1',
@@ -138,8 +148,92 @@ describe('HomeScreen Recent Splits badges', () => {
       }),
     ]);
 
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.doesNotMatch(html, /data-split-kind="group"/);
     assert.match(html, /1\/2 paid/);
+    assert.match(html, /\+C\$10\.00 left/);
+    assert.match(html, /of C\$30\.00/);
+    assert.match(html, /width:50%/);
+    assert.match(html, /Bob/);
+    assert.match(html, /Cara · /);
+    assert.match(html, /Mark Cara Paid/);
+    assert.match(html, />Remind</);
+    assert.match(html, /aria-label="Delete Izakaya Night"/);
+    assert.doesNotMatch(html, /data-status-readonly="true"/);
+  });
+
+  it('renders Pending button and Mark Settled CTA when an open quick split has no owing participants yet', () => {
+    const html = renderHome([makeSplit({ id: 'spl_q_open', title: 'Lunch Split', groupId: '', status: 'open' })]);
+
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
     assert.match(html, /<button[^>]*>Pending<\/button>/);
+    assert.match(html, />Mark Settled</);
+    assert.match(html, /aria-label="Delete Lunch Split"/);
+  });
+
+  it('renders Quick badge, interactive Settled button, and delete button for settled quick split under Settled tab', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_q_settled', title: 'Coffee Run', groupId: '', status: 'settled' })],
+      { initialFilter: 'settled' },
+    );
+
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.match(html, /<button[^>]*>Settled<\/button>/);
+    assert.match(html, /aria-label="Delete Coffee Run"/);
+    assert.doesNotMatch(html, /data-status-readonly="true"/);
+  });
+
+  it('renders Group badge, read-only Pending status, Open in Group CTA, and no delete button for open group-linked split', () => {
+    const html = renderHome([makeSplit({ id: 'spl_g_open', title: 'Cabin Dinner', groupId: 'g1', status: 'open' })]);
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.doesNotMatch(html, /data-split-kind="quick"/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Pending<\/span>/);
+    assert.match(html, /data-open-group-cta="true"/);
+    assert.match(html, /Open in Group/);
+    assert.doesNotMatch(html, /aria-label="Delete Cabin Dinner"/);
+  });
+
+  it('renders Group · <Name> badge, Open in <Name> CTA, and group-detail action when matching group exists', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_g_linked', title: 'Bistro Dinner', groupId: 'g1', status: 'open' })],
+      { groups: [makeGroup()] },
+    );
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group · Ski Trip<\/span>/);
+    assert.match(html, /data-split-action="group-detail"/);
+    assert.match(html, /Open in Ski Trip/);
+    assert.doesNotMatch(html, /aria-label="Delete Bistro Dinner"/);
+  });
+
+  it('falls back to quick-split action when matching group is not present', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_g_orphan', title: 'Old Trip Dinner', groupId: 'g_missing', status: 'open' })],
+      { groups: [] },
+    );
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /data-split-action="quick-split"/);
+    assert.match(html, /Open in Group/);
+  });
+
+  it('renders both Quick and Group splits accurately in All tab', () => {
+    const html = renderHome(
+      [
+        makeSplit({ id: 'spl_1', title: 'Coffee Run', groupId: '', status: 'open' }),
+        makeSplit({ id: 'spl_2', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
+      ],
+      { initialFilter: 'all' },
+    );
+
+    assert.match(html, /Coffee Run/);
+    assert.match(html, /Cabin Groceries/);
+    assert.match(html, /data-split-kind="quick"[^>]*>Quick<\/span>/);
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /<button[^>]*>Pending<\/button>/);
+    assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
+    assert.match(html, /aria-label="Delete Coffee Run"/);
+    assert.doesNotMatch(html, /aria-label="Delete Cabin Groceries"/);
   });
 
   it('overrides group-linked split status and hero summary using groupSplitStatuses', () => {
@@ -153,7 +247,7 @@ describe('HomeScreen Recent Splits badges', () => {
           totalCents: 6500,
         }),
       ],
-      { groupSplitStatuses: { spl_g_synced: 'settled' } },
+      { groupSplitStatuses: { spl_g_synced: 'settled' }, initialFilter: 'all' },
     );
 
     assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
@@ -181,75 +275,5 @@ describe('HomeScreen Recent Splits badges', () => {
     assert.match(html, /<button[^>]*>Pending<\/button>/);
     assert.match(html, /1 open/);
     assert.match(html, /C\$12\.00/);
-  });
-
-  it('shows Group · <Group Name> badge and group-detail action when matching group exists', () => {
-    const html = renderHome(
-      [makeSplit({ id: 'spl_g_linked', title: 'Bistro Dinner', groupId: 'g1', status: 'open' })],
-      {
-        groups: [
-          {
-            id: 'g1',
-            name: 'Ski Trip',
-            category: 'Trip',
-            currency: 'C$',
-            ownerUid: 'u1',
-            memberUids: ['u1'],
-            members: [{ id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 }],
-            inviteCode: 'SKI123',
-            createdAtMs: 1,
-            updatedAtMs: 1,
-          },
-        ],
-      },
-    );
-
-    assert.match(html, /data-split-kind="group"[^>]*>Group · Ski Trip<\/span>/);
-    assert.match(html, /data-split-action="group-detail"/);
-  });
-
-  it('falls back to quick-split action when matching group is not present', () => {
-    const html = renderHome(
-      [makeSplit({ id: 'spl_g_orphan', title: 'Old Trip Dinner', groupId: 'g_missing', status: 'open' })],
-      { groups: [] },
-    );
-
-    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
-    assert.match(html, /data-split-action="quick-split"/);
-  });
-});
-
-describe('HomeScreen Recent Splits delete button', () => {
-  it('renders delete button without spacer for standalone quick splits', () => {
-    const html = renderHome([
-      makeSplit({ id: 'spl_q_del', title: 'Lunch Split', groupId: '', status: 'open' }),
-    ]);
-
-    assert.match(html, /aria-label="Delete Lunch Split"/);
-    assert.doesNotMatch(html, /data-delete-spacer="true"/);
-  });
-
-  it('renders alignment spacer instead of delete button for open or settled group-linked splits', () => {
-    const html = renderHome([
-      makeSplit({ id: 'spl_g_open_del', title: 'Cabin Dinner', groupId: 'g1', status: 'open' }),
-      makeSplit({ id: 'spl_g_settled_del', title: 'Ski Pass', groupId: 'g1', status: 'settled' }),
-    ]);
-
-    assert.doesNotMatch(html, /aria-label="Delete Cabin Dinner"/);
-    assert.doesNotMatch(html, /aria-label="Delete Ski Pass"/);
-    const spacers = html.match(/<span[^>]*data-delete-spacer="true"[^>]*class="[^"]*w-8 h-8[^"]*"[^>]*><\/span>/g) || [];
-    assert.equal(spacers.length, 2);
-  });
-
-  it('renders delete button for quick splits and alignment spacer for group splits in a mixed list', () => {
-    const html = renderHome([
-      makeSplit({ id: 'spl_mix_q', title: 'Coffee Run', groupId: '', status: 'open' }),
-      makeSplit({ id: 'spl_mix_g', title: 'Cabin Groceries', groupId: 'g1', status: 'settled' }),
-    ]);
-
-    assert.match(html, /aria-label="Delete Coffee Run"/);
-    assert.doesNotMatch(html, /aria-label="Delete Cabin Groceries"/);
-    const spacers = html.match(/<span[^>]*data-delete-spacer="true"[^>]*class="[^"]*w-8 h-8[^"]*"[^>]*><\/span>/g) || [];
-    assert.equal(spacers.length, 1);
   });
 });
