@@ -1991,7 +1991,7 @@ export function QuickSplitScreen({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1.5 px-1.5 -my-1 py-1.5">
           {/* Everyone chip */}
           <motion.button
             type="button"
@@ -2018,7 +2018,7 @@ export function QuickSplitScreen({
                 key={p.id}
                 className={`inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border transition-all shrink-0 min-h-[40px] ${
                   selected
-                    ? `${token.softBg} ${token.softBorder} ring-2 ring-offset-1 ring-[#1C1917]/15 dark:ring-white/20 dark:ring-offset-[#1D1B18]`
+                    ? `${token.softBg} ${token.softBorder} ring-2 ring-offset-1 ring-offset-white ring-[#1C1917]/15 dark:ring-white/20 dark:ring-offset-[#1D1B18]`
                     : 'bg-[#FAF9F6] dark:bg-[#141311] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25'
                 }`}
               >
