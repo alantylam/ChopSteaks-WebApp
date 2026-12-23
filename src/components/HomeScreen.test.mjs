@@ -96,6 +96,12 @@ describe('HomeScreen title-less segmented filter bar', () => {
     assert.match(html, /aria-selected="true"[^>]*data-filter-tab="open"/);
     assert.match(html, /aria-selected="false"[^>]*data-filter-tab="all"/);
     assert.match(html, /aria-selected="false"[^>]*data-filter-tab="settled"/);
+    // Sliding active pill renders exactly once, inside the active Open tab
+    assert.equal((html.match(/data-filter-pill="active"/g) || []).length, 1);
+    assert.match(
+      html,
+      /data-filter-tab="open"[^>]*>[\s\S]*?data-filter-pill="active"[\s\S]*?<\/button>/,
+    );
     // Default Open tab shows only open splits
     assert.match(html, /Dinner/);
     assert.doesNotMatch(html, /Coffee/);
@@ -119,6 +125,11 @@ describe('HomeScreen title-less segmented filter bar', () => {
     );
 
     assert.match(html, /aria-selected="true"[^>]*data-filter-tab="settled"/);
+    assert.equal((html.match(/data-filter-pill="active"/g) || []).length, 1);
+    assert.match(
+      html,
+      /data-filter-tab="settled"[^>]*>[\s\S]*?data-filter-pill="active"[\s\S]*?<\/button>/,
+    );
     assert.match(html, /No settled splits yet/);
     assert.doesNotMatch(html, /Dinner/);
   });
