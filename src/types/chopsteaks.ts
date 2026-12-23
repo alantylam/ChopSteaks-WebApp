@@ -20,9 +20,9 @@ export const GROUP_CATEGORIES: GroupCategory[] = [
   'Other',
 ];
 
-export type DefaultTipPreset = 0 | 10 | 15 | 18 | 20;
-export const SETTINGS_TIP_PRESETS: DefaultTipPreset[] = [0, 10, 15, 18, 20];
-export const SPLIT_TIP_PRESETS = [0, 15, 18, 20, 25] as const;
+export type DefaultTipPreset = number;
+export const SETTINGS_TIP_PRESETS = [0, 10, 12, 15, 18] as const;
+export const SPLIT_TIP_PRESETS = [0, 10, 12, 15, 18] as const;
 
 export interface AvatarColorToken {
   name: string;
@@ -163,7 +163,7 @@ export interface ReceiptSplit {
   taxCents: number;
   tipCents: number;
   feesCents?: number;
-  tipPercent: number; // -1 for manual custom tip, 0..100 for preset
+  tipPercent: number; // -1 for manual dollar tip, 0..100 (up to 2 decimals) for percentage
   paidById: string;
   totalCents: number;
   groupId: string;

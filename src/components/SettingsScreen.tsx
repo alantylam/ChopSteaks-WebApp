@@ -12,10 +12,14 @@ import {
   CURRENCY_OPTIONS,
   SETTINGS_TIP_PRESETS,
   type CurrencySymbol,
-  type DefaultTipPreset,
   type UserProfile,
 } from '../types/chopsteaks';
-import { hashToColorIndex } from '../lib/math';
+import {
+  formatTipPercent,
+  hashToColorIndex,
+  normalizeTipPercent,
+  parseTipPercentInput,
+} from '../lib/math';
 import { updateUserProfile } from '../lib/firestoreService';
 import { signOutUser } from '../lib/firebase';
 import { AvatarBadge } from './AvatarBadge';
@@ -29,15 +33,28 @@ interface SettingsScreenProps {
 export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
   const [billName, setBillName] = useState(profile.billDisplayName);
   const [currency, setCurrency] = useState<CurrencySymbol>(profile.defaultCurrency);
-  const [tipPercent, setTipPercent] = useState<DefaultTipPreset>(profile.defaultTipPercent);
+  const [tipPercent, setTipPercent] = useState<number>(profile.defaultTipPercent);
+  const [customTipInput, setCustomTipInput] = useState<string>(() =>
+    (SETTINGS_TIP_PRESETS as readonly number[]).includes(profile.defaultTipPercent)
+      ? ''
+      : formatTipPercent(profile.defaultTipPercent),
+  );
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const [togglingTheme, setTogglingTheme] = useState(false);
+
+  const parsedCustomTip = parseTipPercentInput(customTipInput);
+  const isCustomTipInvalid = parsedCustomTip.status === 'invalid';
 
   useEffect(() => {
     setBillName(profile.billDisplayName);
     setCurrency(profile.defaultCurrency);
     setTipPercent(profile.defaultTipPercent);
+    setCustomTipInput(
+      (SETTINGS_TIP_PRESETS as readonly number[]).includes(profile.defaultTipPercent)
+        ? ''
+        : formatTipPercent(profile.defaultTipPercent),
+    );
   }, [profile.billDisplayName, profile.defaultCurrency, profile.defaultTipPercent]);
 
   const handleToggleDarkMode = async () => {
@@ -58,12 +75,16 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
       onToast('Display name on bills cannot be empty.');
       return;
     }
+    if (isCustomTipInvalid) {
+      onToast('Enter a valid default tip percentage between 0% and 100%.');
+      return;
+    }
     setSavingDefaults(true);
     try {
       await updateUserProfile(profile.uid, {
         billDisplayName: cleaned,
         defaultCurrency: currency,
-        defaultTipPercent: tipPercent,
+        defaultTipPercent: normalizeTipPercent(tipPercent),
       });
       setSavedFlag(true);
       onToast('Splitting defaults synced to your account.');
@@ -205,17 +226,20 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
 
           <div>
             <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5">
-              Default Tip Preset
+              Default Tip Percentage
             </span>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {SETTINGS_TIP_PRESETS.map((pct) => {
-                const active = tipPercent === pct;
+                const active = tipPercent === pct && customTipInput === '';
                 return (
                   <motion.button
                     key={pct}
                     type="button"
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => setTipPercent(pct)}
+                    onClick={() => {
+                      setTipPercent(pct);
+                      setCustomTipInput('');
+                    }}
                     className={`font-money py-2.5 rounded-full text-xs font-bold border transition-colors cursor-pointer min-h-[42px] ${
                       active
                         ? 'bg-[#1C1917] dark:bg-[#F5F5F4] text-[#FAF9F6] dark:text-[#141311] border-[#1C1917] dark:border-[#F5F5F4] shadow-sm'
@@ -226,7 +250,49 @@ export function SettingsScreen({ profile, onToast }: SettingsScreenProps) {
                   </motion.button>
                 );
               })}
+              <div
+                className={`relative flex items-center rounded-full border min-h-[42px] px-2.5 transition-all ${
+                  isCustomTipInvalid
+                    ? 'border-[#D96B52] ring-2 ring-[#D96B52]/20 bg-[#FAF9F6] dark:bg-[#141311] text-[#1C1917] dark:text-[#F5F5F4]'
+                    : customTipInput !== ''
+                      ? 'border-[#1C1917] dark:border-[#F5F5F4] ring-2 ring-[#1C1917]/15 dark:ring-white/20 bg-[#F1EFEA] dark:bg-[#25221E] text-[#1C1917] dark:text-[#F5F5F4]'
+                      : 'bg-[#FAF9F6] dark:bg-[#141311] text-[#57534E] dark:text-[#D6D3CD] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25 dark:hover:border-white/25'
+                }`}
+              >
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={customTipInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setCustomTipInput(raw);
+                    const parsed = parseTipPercentInput(raw);
+                    if (parsed.status === 'valid' && parsed.value !== null) {
+                      setTipPercent(parsed.value);
+                    } else if (parsed.status === 'empty') {
+                      setTipPercent(
+                        (SETTINGS_TIP_PRESETS as readonly number[]).includes(
+                          profile.defaultTipPercent,
+                        )
+                          ? profile.defaultTipPercent
+                          : 18,
+                      );
+                    }
+                  }}
+                  placeholder="Custom"
+                  aria-label="Custom default tip percentage"
+                  className="font-money w-full bg-transparent text-xs font-bold text-center pr-3 focus:outline-none placeholder:font-sans placeholder:font-semibold placeholder:opacity-70"
+                />
+                <span className="font-money text-xs font-bold opacity-65 absolute right-2.5 pointer-events-none">
+                  %
+                </span>
+              </div>
             </div>
+            {isCustomTipInvalid && (
+              <p className="mt-1.5 text-xs font-medium text-[#D96B52]">
+                Enter a percentage between 0% and 100%
+              </p>
+            )}
           </div>
 
           <motion.button

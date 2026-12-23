@@ -39,7 +39,8 @@
         },
         "defaultTipPercent": {
           "type": "number",
-          "enum": [0, 10, 15, 18, 20]
+          "minimum": 0,
+          "maximum": 100
         },
         "createdAt": {
           "type": "string",
@@ -106,7 +107,9 @@
           "description": "Optional non-tax, non-tip receipt fees/deposits in integer cents."
         },
         "tipPercent": {
-          "type": "integer"
+          "type": "number",
+          "minimum": -1,
+          "maximum": 100
         },
         "paidById": {
           "type": "string",

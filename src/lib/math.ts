@@ -90,6 +90,36 @@ export function centsToInputString(cents: number): string {
   return (safe / 100).toFixed(2);
 }
 
+export function normalizeTipPercent(
+  value: number,
+  options?: { allowManual?: boolean },
+): number {
+  if (!Number.isFinite(value)) return options?.allowManual ? -1 : 18;
+  if (options?.allowManual && value < 0) return -1;
+  const clamped = Math.max(0, Math.min(100, value));
+  return Math.round(clamped * 100) / 100;
+}
+
+export function parseTipPercentInput(raw: string): {
+  status: 'empty' | 'valid' | 'invalid';
+  value: number | null;
+} {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { status: 'empty', value: null };
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) {
+    return { status: 'invalid', value: null };
+  }
+  const num = Number.parseFloat(trimmed);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    return { status: 'invalid', value: null };
+  }
+  return { status: 'valid', value: Math.round(num * 100) / 100 };
+}
+
+export function formatTipPercent(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
 /**
  * Allocates an integer `totalCents` across `weights` using the largest-remainder method
  * (Hamilton method) so the sum of returned integers ALWAYS equals `totalCents` with zero penny drift.

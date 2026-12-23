@@ -43,7 +43,7 @@ service cloud.firestore {
     }
 
     function isValidTipPreset(val) {
-      return val is int && val in [0, 10, 15, 18, 20];
+      return val is number && val >= 0 && val <= 100;
     }
 
     // =========================================================================
@@ -135,7 +135,7 @@ service cloud.firestore {
       && data.taxCents is int && data.taxCents >= 0 && data.taxCents <= 100000000
       && data.tipCents is int && data.tipCents >= 0 && data.tipCents <= 100000000
       && (!('feesCents' in data) || (data.feesCents is int && data.feesCents >= 0 && data.feesCents <= 100000000))
-      && data.tipPercent is int && data.tipPercent >= -1 && data.tipPercent <= 100
+      && data.tipPercent is number && (data.tipPercent == -1 || (data.tipPercent >= 0 && data.tipPercent <= 100))
       && data.paidById is string && data.paidById.size() >= 1 && data.paidById.size() <= 64
       && data.totalCents is int && data.totalCents >= 0 && data.totalCents <= 200000000
       && data.groupId is string && data.groupId.size() <= 128

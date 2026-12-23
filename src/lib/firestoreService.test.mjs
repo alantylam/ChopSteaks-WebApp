@@ -176,7 +176,7 @@ describe('firestoreService', () => {
     assert.equal(created.paidById, 'p0');
     assert.equal(created.totalCents, 200_000_000);
 
-    // Update existing split
+    // Update existing split with decimal tipPercent
     const updatedId = await saveReceiptSplit({
       uid: 'u1',
       existingSplitId: 'spl_existing',
@@ -187,7 +187,7 @@ describe('firestoreService', () => {
       items: [],
       taxCents: 100,
       tipCents: 200,
-      tipPercent: 15,
+      tipPercent: 12.5,
       paidById: 'p1',
       totalCents: 300,
       groupId: '',
@@ -195,6 +195,25 @@ describe('firestoreService', () => {
     assert.equal(updatedId, 'spl_existing');
     assert.equal(calls.updateDoc.length, 1);
     assert.equal(calls.updateDoc[0].ref.path, 'splits/spl_existing');
+    assert.equal(calls.updateDoc[0].data.tipPercent, 12.5);
+
+    // Manual dollar tip (-1) is preserved
+    await saveReceiptSplit({
+      uid: 'u1',
+      existingSplitId: 'spl_manual',
+      title: 'Coffee',
+      currency: '$',
+      status: 'open',
+      participants: [{ id: 'p1', name: 'Alice', colorIndex: 1, linkedMemberId: '' }],
+      items: [],
+      taxCents: 0,
+      tipCents: 250,
+      tipPercent: -1,
+      paidById: 'p1',
+      totalCents: 250,
+      groupId: '',
+    });
+    assert.equal(calls.updateDoc[1].data.tipPercent, -1);
   });
 
   it('joinGroupByInviteCode normalizes codes, validates errors, short-circuits existing members, and joins', async () => {
@@ -329,12 +348,18 @@ describe('firestoreService', () => {
       darkMode: true,
       billDisplayName: '   ',
       defaultCurrency: 'C$',
-      defaultTipPercent: 18,
+      defaultTipPercent: 12.5,
     });
     assert.equal(calls.updateDoc.length, 1);
     assert.equal('billDisplayName' in calls.updateDoc[0].data, false);
     assert.equal(calls.updateDoc[0].data.darkMode, true);
     assert.equal(calls.updateDoc[0].data.defaultCurrency, 'C$');
-    assert.equal(calls.updateDoc[0].data.defaultTipPercent, 18);
+    assert.equal(calls.updateDoc[0].data.defaultTipPercent, 12.5);
+
+    await updateUserProfile('u1', { defaultTipPercent: 150 });
+    assert.equal(calls.updateDoc[1].data.defaultTipPercent, 100);
+
+    await updateUserProfile('u1', { defaultTipPercent: -5 });
+    assert.equal(calls.updateDoc[2].data.defaultTipPercent, 0);
   });
 });

@@ -35,9 +35,12 @@ import {
   computeSplitBreakdown,
   formatCents,
   formatSplitShareText,
+  formatTipPercent,
   generateId,
   hashToColorIndex,
+  normalizeTipPercent,
   parseCurrencyToCents,
+  parseTipPercentInput,
 } from '../lib/math';
 import { scanReceiptImage } from '../lib/receiptScanner';
 import { addGroupExpense, saveReceiptSplit } from '../lib/firestoreService';
@@ -115,17 +118,26 @@ export function QuickSplitScreen({
   const [feesInput, setFeesInput] = useState(
     existingSplit?.feesCents ? centsToInputString(existingSplit.feesCents) : '',
   );
-  const [tipPercent, setTipPercent] = useState<number>(() => {
-    if (existingSplit) return existingSplit.tipPercent;
-    const def = profile.defaultTipPercent;
-    if ((SPLIT_TIP_PRESETS as readonly number[]).includes(def)) return def;
-    return 18;
+  const initialTipPercent = existingSplit
+    ? existingSplit.tipPercent
+    : normalizeTipPercent(profile.defaultTipPercent);
+  const [tipPercent, setTipPercent] = useState<number>(initialTipPercent);
+  const [customTipInput, setCustomTipInput] = useState<string>(() => {
+    if (
+      initialTipPercent >= 0 &&
+      !(SPLIT_TIP_PRESETS as readonly number[]).includes(initialTipPercent)
+    ) {
+      return formatTipPercent(initialTipPercent);
+    }
+    return '';
   });
   const [manualTipInput, setManualTipInput] = useState(
     existingSplit && existingSplit.tipPercent === -1
       ? centsToInputString(existingSplit.tipCents)
       : '',
   );
+  const parsedCustomTip = useMemo(() => parseTipPercentInput(customTipInput), [customTipInput]);
+  const isCustomTipInvalid = parsedCustomTip.status === 'invalid';
 
   const [paidById, setPaidById] = useState<string>(() => {
     if (existingSplit?.paidById) return existingSplit.paidById;
@@ -280,6 +292,7 @@ export function QuickSplitScreen({
       }
       if (result.tipCents > 0) {
         setTipPercent(-1);
+        setCustomTipInput('');
         setManualTipInput(centsToInputString(result.tipCents));
       }
       const notes: string[] = [];
@@ -462,6 +475,10 @@ export function QuickSplitScreen({
     setSaveError(null);
     if (items.length === 0) {
       setSaveError('Add at least one item before saving this split.');
+      return;
+    }
+    if (isCustomTipInvalid) {
+      setSaveError('Enter a valid custom tip percentage between 0% and 100%.');
       return;
     }
     setSaving(true);
@@ -1161,14 +1178,14 @@ export function QuickSplitScreen({
           Tax, Fees &amp; Tip
         </h2>
 
-        {/* Quick Tip Presets */}
+        {/* Quick Tip Presets + Custom % */}
         <div>
           <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-2">
-            Tip Preset (auto-updates with items)
+            Tip Percentage (auto-updates with items)
           </span>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {SPLIT_TIP_PRESETS.map((pct) => {
-              const active = tipPercent === pct;
+              const active = tipPercent === pct && customTipInput === '';
               return (
                 <motion.button
                   key={pct}
@@ -1176,6 +1193,7 @@ export function QuickSplitScreen({
                   whileTap={{ scale: 0.95 }}
                   onClick={() => {
                     setTipPercent(pct);
+                    setCustomTipInput('');
                     setManualTipInput('');
                   }}
                   className={`font-money py-2 rounded-full text-xs font-bold border transition-all cursor-pointer min-h-[40px] ${
@@ -1188,7 +1206,45 @@ export function QuickSplitScreen({
                 </motion.button>
               );
             })}
+            <div
+              className={`relative flex items-center rounded-full border min-h-[40px] px-2.5 transition-all ${
+                isCustomTipInvalid
+                  ? 'border-[#D96B52] ring-2 ring-[#D96B52]/20 bg-[#FAF9F6] dark:bg-[#141311] text-[#1C1917] dark:text-[#F5F5F4]'
+                  : tipPercent >= 0 && customTipInput !== ''
+                    ? 'border-[#1C1917] dark:border-[#F5F5F4] ring-2 ring-[#1C1917]/15 dark:ring-white/20 bg-[#F1EFEA] dark:bg-[#25221E] text-[#1C1917] dark:text-[#F5F5F4]'
+                    : 'bg-[#FAF9F6] dark:bg-[#141311] text-[#57534E] dark:text-[#D6D3CD] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25'
+              }`}
+            >
+              <input
+                type="text"
+                inputMode="decimal"
+                value={customTipInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setCustomTipInput(raw);
+                  const parsed = parseTipPercentInput(raw);
+                  if (parsed.status === 'valid' && parsed.value !== null) {
+                    setTipPercent(parsed.value);
+                    setManualTipInput('');
+                  } else if (parsed.status === 'empty') {
+                    setTipPercent(0);
+                    setManualTipInput('');
+                  }
+                }}
+                placeholder="Custom"
+                aria-label="Custom tip percentage"
+                className="font-money w-full bg-transparent text-xs font-bold text-center pr-3 focus:outline-none placeholder:font-sans placeholder:font-semibold placeholder:opacity-70"
+              />
+              <span className="font-money text-xs font-bold opacity-65 absolute right-2.5 pointer-events-none">
+                %
+              </span>
+            </div>
           </div>
+          {isCustomTipInvalid && (
+            <p className="mt-1.5 text-xs font-medium text-[#D96B52]">
+              Enter a percentage between 0% and 100%
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1233,7 +1289,7 @@ export function QuickSplitScreen({
               htmlFor="split-tip-manual"
               className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
             >
-              Tip ({currency}){tipPercent >= 0 ? ` · ${tipPercent}%` : ' · Custom'}
+              Tip ({currency}){tipPercent >= 0 ? ` · ${formatTipPercent(tipPercent)}%` : ' · Custom'}
             </label>
             <input
               id="split-tip-manual"
@@ -1242,6 +1298,7 @@ export function QuickSplitScreen({
               value={tipPercent >= 0 ? centsToInputString(tipCents) : manualTipInput}
               onChange={(e) => {
                 setTipPercent(-1);
+                setCustomTipInput('');
                 setManualTipInput(e.target.value);
               }}
               placeholder="0.00"

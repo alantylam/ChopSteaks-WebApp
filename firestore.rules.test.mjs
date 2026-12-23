@@ -303,7 +303,31 @@ describe('Happy-path CRUD operations', () => {
     await assertSucceeds(
       updateDoc(ref, {
         displayName: 'Alice Updated',
-        defaultTipPercent: 18,
+        defaultTipPercent: 12.5,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(ref, {
+        defaultTipPercent: 0,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(ref, {
+        defaultTipPercent: 100,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref, {
+        defaultTipPercent: -1,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref, {
+        defaultTipPercent: 101,
         updatedAt: serverTimestamp(),
       }),
     );
@@ -317,7 +341,16 @@ describe('Happy-path CRUD operations', () => {
 
     await assertSucceeds(setDoc(refWithoutFees, makeSplit('userA')));
     await assertSucceeds(
-      setDoc(refWithFees, makeSplit('userA', { feesCents: 499, totalCents: 6259 })),
+      setDoc(refWithFees, makeSplit('userA', { feesCents: 499, totalCents: 6259, tipPercent: 12.5 })),
+    );
+    await assertSucceeds(
+      setDoc(doc(dbA, 'splits', 's_manual'), makeSplit('userA', { tipPercent: -1 })),
+    );
+    await assertFails(
+      setDoc(doc(dbA, 'splits', 's_bad_neg'), makeSplit('userA', { tipPercent: -0.5 })),
+    );
+    await assertFails(
+      setDoc(doc(dbA, 'splits', 's_bad_high'), makeSplit('userA', { tipPercent: 101 })),
     );
 
     await assertSucceeds(getDoc(refWithFees));
