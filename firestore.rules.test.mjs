@@ -509,3 +509,167 @@ describe('Owner-only member removal', () => {
   });
 });
 
+describe('Additional firestore.rules coverage', () => {
+  async function seedTwoMemberGroup() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const now = Timestamp.now();
+      await setDoc(doc(db, 'groups', 'g1'), {
+        ...makeGroup('userA', INVITE_CODE, {
+          memberUids: ['userA', 'userB'],
+          members: [
+            { id: 'm1', name: 'Alice', uid: 'userA' },
+            { id: 'm2', name: 'Bob', uid: 'userB' },
+          ],
+        }),
+        createdAt: now,
+        updatedAt: now,
+      });
+      await setDoc(doc(db, 'inviteCodes', INVITE_CODE), {
+        ...makeInviteCode('g1', 'userA'),
+        createdAt: now,
+      });
+    });
+  }
+
+  it('Action C: allows owner to leave and transfer ownership, denies invalid transfer targets', async () => {
+    await seedTwoMemberGroup();
+    const dbA = verifiedDb('userA');
+
+    // Transfer to non-member fails
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        ownerUid: 'userC',
+        memberUids: ['userB'],
+        members: [{ id: 'm2', name: 'Bob', uid: 'userB' }],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Transfer to valid member while keeping self in memberUids fails
+    await assertFails(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        ownerUid: 'userB',
+        memberUids: ['userA', 'userB'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Valid transfer + leave succeeds
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'groups', 'g1'), {
+        ownerUid: 'userB',
+        memberUids: ['userB'],
+        members: [
+          { id: 'm1', name: 'Alice', uid: '' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('Action D: allows non-owner member to add manual member and touch updatedAt', async () => {
+    await seedTwoMemberGroup();
+    const dbB = verifiedDb('userB');
+
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        members: [
+          { id: 'm1', name: 'Alice', uid: 'userA' },
+          { id: 'm2', name: 'Bob', uid: 'userB' },
+          { id: 'm3', name: 'Dana', uid: '' },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(dbB, 'groups', 'g1'), {
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('enforces group membership for group-linked splits on create and update', async () => {
+    await seedTwoMemberGroup();
+    const dbA = verifiedDb('userA');
+    const dbC = verifiedDb('userC');
+
+    // Member can create and update a split linked to g1
+    await assertSucceeds(setDoc(doc(dbA, 'splits', 'sg1'), makeSplit('userA', { groupId: 'g1' })));
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'splits', 'sg1'), {
+        title: 'Updated Dinner',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Non-member cannot create a split linked to g1
+    await assertFails(setDoc(doc(dbC, 'splits', 'sg2'), makeSplit('userC', { groupId: 'g1' })));
+
+    // Non-member cannot update their unlinked split to link to g1
+    await assertSucceeds(setDoc(doc(dbC, 'splits', 'sg3'), makeSplit('userC', { groupId: '' })));
+    await assertFails(
+      updateDoc(doc(dbC, 'splits', 'sg3'), {
+        groupId: 'g1',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('rejects invalid feesCents values on splits', async () => {
+    const dbA = verifiedDb('userA');
+    await assertFails(setDoc(doc(dbA, 'splits', 'sf-neg'), makeSplit('userA', { feesCents: -1 })));
+    await assertFails(setDoc(doc(dbA, 'splits', 'sf-float'), makeSplit('userA', { feesCents: 12.5 })));
+    await assertFails(
+      setDoc(doc(dbA, 'splits', 'sf-huge'), makeSplit('userA', { feesCents: 100_000_001 })),
+    );
+  });
+
+  it('enforces invite code immutability, creator/owner delete, and batch group existence', async () => {
+    await seedTwoMemberGroup();
+    const dbB = verifiedDb('userB');
+    const dbC = verifiedDb('userC');
+
+    // Cannot update invite code
+    await assertFails(
+      updateDoc(doc(dbB, 'inviteCodes', INVITE_CODE), {
+        groupName: 'Hijacked Name',
+      }),
+    );
+
+    // Non-owner / non-creator cannot delete invite code
+    await assertFails(deleteDoc(doc(dbB, 'inviteCodes', INVITE_CODE)));
+    await assertFails(deleteDoc(doc(dbC, 'inviteCodes', INVITE_CODE)));
+
+    // Standalone invite code without matching group in the batch fails
+    await assertFails(setDoc(doc(dbC, 'inviteCodes', 'ORPHAN1'), makeInviteCode('g-missing', 'userC')));
+  });
+
+  it('denies listing /users and mutating immutable uid or createdAt on profile update', async () => {
+    const dbA = verifiedDb('userA');
+    const refA = doc(dbA, 'users', 'userA');
+    await assertSucceeds(setDoc(refA, makeProfile('userA')));
+
+    await assertFails(getDocs(collection(dbA, 'users')));
+    await assertFails(
+      updateDoc(refA, {
+        uid: 'otherUser',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(refA, {
+        createdAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+

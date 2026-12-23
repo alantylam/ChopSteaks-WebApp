@@ -34,8 +34,8 @@ jobs:
       - name: Lint Firestore security rules
         run: bunx eslint firestore.rules
 
-      - name: Run math unit tests
-        run: bun test src/lib/math.test.mjs
+      - name: Run web & server unit tests
+        run: bun run test:web
 
       - name: Build frontend bundle
         run: bun run build

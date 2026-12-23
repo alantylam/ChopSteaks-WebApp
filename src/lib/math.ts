@@ -367,3 +367,79 @@ export function formatGroupSettleUpText(
   lines.push('Tracked with ChopSteaks');
   return lines.join('\n');
 }
+
+export function computeExactAllocation(
+  members: Pick<GroupMember, 'id'>[],
+  exactInputs: Record<string, string>,
+  totalExpCents: number,
+): { map: Record<string, number>; sum: number; remaining: number } {
+  const map: Record<string, number> = {};
+  let sum = 0;
+  members.forEach((m) => {
+    const c = parseCurrencyToCents(exactInputs[m.id] || '');
+    map[m.id] = c;
+    sum += c;
+  });
+  return { map, sum, remaining: totalExpCents - sum };
+}
+
+export function computePercentAllocation(
+  members: Pick<GroupMember, 'id'>[],
+  percentInputs: Record<string, string>,
+  totalExpCents: number,
+): { map: Record<string, number>; pctSum: number; remainingPct: number } {
+  const weights: number[] = [];
+  let pctSum = 0;
+  members.forEach((m) => {
+    const val = Number.parseFloat(percentInputs[m.id] || '0');
+    const safe = Number.isFinite(val) && val > 0 ? val : 0;
+    weights.push(safe);
+    pctSum += safe;
+  });
+  const centsList =
+    totalExpCents > 0 && pctSum > 0
+      ? allocateByWeights(totalExpCents, weights)
+      : members.map(() => 0);
+  const map: Record<string, number> = {};
+  members.forEach((m, idx) => {
+    map[m.id] = centsList[idx] ?? 0;
+  });
+  return { map, pctSum, remainingPct: Math.round((100 - pctSum) * 100) / 100 };
+}
+
+export function buildItemizedGroupShares(params: {
+  calc: SplitCalculationResult;
+  participants: SplitParticipant[];
+  paidById: string;
+  groupMembers: Pick<GroupMember, 'id' | 'uid'>[];
+  currentUid: string;
+}): { payerMemberId: string | undefined; shares: Record<string, number> } {
+  const { calc, participants, paidById, groupMembers, currentUid } = params;
+  const shares: Record<string, number> = {};
+  let allocatedSum = 0;
+
+  for (const row of calc.perPerson) {
+    const memberId = row.participant.linkedMemberId || row.participant.id;
+    if (row.totalCents > 0 && groupMembers.some((m) => m.id === memberId)) {
+      shares[memberId] = (shares[memberId] || 0) + row.totalCents;
+      allocatedSum += row.totalCents;
+    }
+  }
+
+  // If unassigned items remain, assign remainder to payer so group expense balances to exact total
+  const payerParticipant = participants.find((p) => p.id === paidById) || participants[0];
+  const payerMemberId =
+    payerParticipant?.linkedMemberId ||
+    groupMembers.find((m) => m.uid === currentUid)?.id ||
+    groupMembers[0]?.id;
+
+  if (payerMemberId) {
+    const diff = calc.grandTotalCents - allocatedSum;
+    if (diff > 0) {
+      shares[payerMemberId] = (shares[payerMemberId] || 0) + diff;
+    }
+  }
+
+  return { payerMemberId, shares };
+}
+

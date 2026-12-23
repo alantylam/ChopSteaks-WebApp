@@ -55,7 +55,7 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-function normalizeCurrency(raw: unknown): string {
+export function normalizeCurrency(raw: unknown): string {
   if (typeof raw !== 'string') return '$';
   const trimmed = raw.trim().toUpperCase();
   if (ALLOWED_CURRENCIES.has(raw.trim())) return raw.trim();
@@ -68,12 +68,12 @@ function normalizeCurrency(raw: unknown): string {
   return '$';
 }
 
-function toSafeCents(val: unknown): number {
+export function toSafeCents(val: unknown): number {
   if (typeof val !== 'number' || !Number.isFinite(val)) return 0;
   return Math.max(0, Math.min(100_000_000, Math.round(val)));
 }
 
-function formatCentsSimple(cents: number, currency: string): string {
+export function formatCentsSimple(cents: number, currency: string): string {
   const abs = Math.abs(Math.round(cents));
   const sign = cents < 0 ? '-' : '';
   if (currency === '¥') {
@@ -84,7 +84,7 @@ function formatCentsSimple(cents: number, currency: string): string {
   return `${sign}${currency}${dollars}.${rem}`;
 }
 
-function applyNetDiscount(
+export function applyNetDiscount(
   item: ScannedReceiptItem,
   discountCents: number,
 ): { item: ScannedReceiptItem | null; appliedDiscountCents: number } {
@@ -116,7 +116,7 @@ function applyNetDiscount(
   };
 }
 
-function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
+export function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const merchantRaw = typeof obj.merchant === 'string' ? obj.merchant.trim() : '';
   const merchant = (merchantRaw || 'Scanned Receipt').slice(0, 120);
@@ -264,8 +264,9 @@ function sanitizeScannedReceipt(raw: unknown): ScannedReceiptPayload {
   };
 }
 
-async function startServer() {
+export function createApiApp(options?: { getAiClient?: () => GoogleGenAI | null }) {
   const app = express();
+  const resolveAiClient = options?.getAiClient ?? getGeminiClient;
 
   // Allow CORS for optional GitHub Pages static frontend calling this API
   app.use((req, res, next) => {
@@ -309,7 +310,7 @@ async function startServer() {
             : mimeType.toLowerCase()
           : 'image/jpeg';
 
-      const ai = getGeminiClient();
+      const ai = resolveAiClient();
       if (!ai) {
         res.status(503).json({
           error: 'Receipt scanning is not configured on this server. Check your Gemini API key in Settings > Secrets.',
@@ -498,6 +499,12 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -523,4 +530,8 @@ async function startServer() {
   });
 }
 
-startServer();
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isDirectRun) {
+  void startServer();
+}
