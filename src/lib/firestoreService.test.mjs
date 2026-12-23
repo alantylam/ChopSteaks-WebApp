@@ -9,6 +9,7 @@ const calls = {
   batchSet: [],
   batchUpdate: [],
   batchCommit: 0,
+  onSnapshot: [],
 };
 
 const getDocResults = new Map();
@@ -54,7 +55,10 @@ mock.module('firebase/firestore', () => ({
     };
   },
   limit: (n) => ({ __limit: n }),
-  onSnapshot: () => () => {},
+  onSnapshot: (target, onNext, onError) => {
+    calls.onSnapshot.push({ target, onNext, onError });
+    return () => {};
+  },
   orderBy: (f, dir) => ({ __orderBy: [f, dir] }),
   query: (...args) => ({ __query: args }),
   serverTimestamp: () => ({ __serverTimestamp: true }),
@@ -85,10 +89,13 @@ mock.module('firebase/firestore', () => ({
 const {
   addGroupExpense,
   addManualMemberToGroup,
+  ensureUserProfile,
   joinGroupByInviteCode,
   leaveGroup,
   removeMemberFromGroup,
   saveReceiptSplit,
+  subscribeUserProfile,
+  subscribeUserSplits,
   updateUserProfile,
 } = await import('./firestoreService.ts');
 
@@ -100,6 +107,7 @@ function resetMocks() {
   calls.batchSet.length = 0;
   calls.batchUpdate.length = 0;
   calls.batchCommit = 0;
+  calls.onSnapshot.length = 0;
   getDocResults.clear();
 }
 
@@ -361,5 +369,64 @@ describe('firestoreService', () => {
 
     await updateUserProfile('u1', { defaultTipPercent: -5 });
     assert.equal(calls.updateDoc[2].data.defaultTipPercent, 0);
+  });
+
+  it('ensureUserProfile preserves custom/decimal defaultTipPercent and falls back on invalid values', async () => {
+    const user = { uid: 'u1', displayName: 'Alice', email: 'a@example.com', photoURL: '' };
+
+    for (const valid of [0, 12.5, 100]) {
+      getDocResults.set('users/u1', { defaultTipPercent: valid });
+      const profile = await ensureUserProfile(user);
+      assert.equal(profile.defaultTipPercent, valid);
+    }
+
+    for (const invalid of [-1, 150, 'bad', undefined]) {
+      getDocResults.set('users/u1', { defaultTipPercent: invalid });
+      const profile = await ensureUserProfile(user);
+      assert.equal(profile.defaultTipPercent, 18);
+    }
+  });
+
+  it('subscribeUserProfile emits custom/decimal defaultTipPercent and falls back on invalid values', () => {
+    const emitted = [];
+    subscribeUserProfile('u1', (p) => emitted.push(p));
+    assert.equal(calls.onSnapshot.length, 1);
+
+    const { onNext } = calls.onSnapshot[0];
+    onNext({ exists: () => true, data: () => ({ defaultTipPercent: 12.5 }) });
+    onNext({ exists: () => true, data: () => ({ defaultTipPercent: 150 }) });
+    onNext({ exists: () => true, data: () => ({ defaultTipPercent: -2 }) });
+    onNext({ exists: () => true, data: () => ({ defaultTipPercent: 'bad' }) });
+
+    assert.deepEqual(
+      emitted.map((p) => p.defaultTipPercent),
+      [12.5, 18, 18, 18],
+    );
+  });
+
+  it('subscribeUserSplits preserves decimal tipPercent, manual -1, and clamps out-of-range values', () => {
+    let rows = [];
+    subscribeUserSplits('u1', (data) => {
+      rows = data;
+    });
+    assert.equal(calls.onSnapshot.length, 1);
+
+    const { onNext } = calls.onSnapshot[0];
+    onNext({
+      docs: [
+        { id: 's1', data: () => ({ tipPercent: 12.5, updatedAt: 300 }) },
+        { id: 's2', data: () => ({ tipPercent: -1, updatedAt: 200 }) },
+        { id: 's3', data: () => ({ tipPercent: 150, updatedAt: 100 }) },
+      ],
+    });
+
+    assert.deepEqual(
+      rows.map((r) => ({ id: r.id, tipPercent: r.tipPercent })),
+      [
+        { id: 's1', tipPercent: 12.5 },
+        { id: 's2', tipPercent: -1 },
+        { id: 's3', tipPercent: 100 },
+      ],
+    );
   });
 });
