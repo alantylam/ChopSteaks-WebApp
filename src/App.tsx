@@ -221,6 +221,7 @@ function ChopSteaksApp() {
   }, [route.view, dataLoading, activeGroup]);
 
   const handleToggleSplitStatus = async (split: ReceiptSplit) => {
+    if (split.groupId?.trim()) return;
     const nextStatus = split.status === 'open' ? 'settled' : 'open';
     try {
       await toggleSplitStatus(split.id, nextStatus);
