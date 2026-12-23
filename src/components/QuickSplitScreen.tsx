@@ -31,7 +31,10 @@ import {
 } from '../types/chopsteaks';
 import {
   buildItemizedGroupShares,
+  buildQuickGroupExpenseShares,
   centsToInputString,
+  computeExactAllocation,
+  computePercentAllocation,
   computeSplitBreakdown,
   formatCents,
   formatSplitShareText,
@@ -41,6 +44,8 @@ import {
   normalizeTipPercent,
   parseCurrencyToCents,
   parseTipPercentInput,
+  resolveGroupMemberPayerId,
+  splitEvenly,
 } from '../lib/math';
 import { scanReceiptImage } from '../lib/receiptScanner';
 import { addGroupExpense, saveReceiptSplit } from '../lib/firestoreService';
@@ -53,6 +58,7 @@ interface QuickSplitScreenProps {
   groups: ExpenseGroup[];
   autoScan?: boolean;
   preselectedGroupId?: string;
+  initialEntryMode?: 'itemized' | 'quick';
   onBack: () => void;
   onSaved: (splitId: string, postedGroupId?: string) => void;
   onToast: (message: string) => void;
@@ -64,6 +70,7 @@ export function QuickSplitScreen({
   groups,
   autoScan,
   preselectedGroupId,
+  initialEntryMode,
   onBack,
   onSaved,
   onToast,
@@ -153,6 +160,31 @@ export function QuickSplitScreen({
     existingSplit?.groupId || preselectedGroupId || '',
   );
 
+  const selectedGroup = useMemo(
+    () => groups.find((g) => g.id === selectedGroupId) || null,
+    [groups, selectedGroupId],
+  );
+
+  const [entryMode, setEntryMode] = useState<'itemized' | 'quick'>(() =>
+    initialEntryMode === 'quick' && !isEditing && Boolean(initialGroup) ? 'quick' : 'itemized',
+  );
+  const [quickAmountInput, setQuickAmountInput] = useState('');
+  const [quickSplitMode, setQuickSplitMode] = useState<'equal' | 'exact' | 'percent'>('equal');
+  const [quickIncludedIds, setQuickIncludedIds] = useState<string[]>(() =>
+    initialGroup ? initialGroup.members.map((m) => m.id) : [],
+  );
+  const [quickExactInputs, setQuickExactInputs] = useState<Record<string, string>>({});
+  const [quickPercentInputs, setQuickPercentInputs] = useState<Record<string, string>>(() => {
+    const initPct: Record<string, string> = {};
+    if (initialGroup && initialGroup.members.length > 0) {
+      const evenPct = (100 / initialGroup.members.length).toFixed(1);
+      initialGroup.members.forEach((m) => {
+        initPct[m.id] = evenPct;
+      });
+    }
+    return initPct;
+  });
+
   // Active claiming chip: 'everyone' or participant.id
   const [activeClaimer, setActiveClaimer] = useState<string>('everyone');
 
@@ -235,7 +267,14 @@ export function QuickSplitScreen({
   // Handle selecting a Post-to-Group option on new bills
   const handleSelectPostGroup = (groupId: string) => {
     setSelectedGroupId(groupId);
-    if (!groupId) return;
+    setSaveError(null);
+    if (!groupId) {
+      setEntryMode('itemized');
+      setQuickIncludedIds([]);
+      setQuickExactInputs({});
+      setQuickPercentInputs({});
+      return;
+    }
     const grp = groups.find((g) => g.id === groupId);
     if (!grp) return;
     setCurrency(grp.currency);
@@ -249,6 +288,16 @@ export function QuickSplitScreen({
     const me = grp.members.find((m) => m.uid === profile.uid);
     setPaidById(me?.id || imported[0]?.id || '');
     setActiveClaimer('everyone');
+    // Sync Quick Total state for the newly selected group
+    const allIds = grp.members.map((m) => m.id);
+    setQuickIncludedIds(allIds);
+    setQuickExactInputs({});
+    const evenPct = allIds.length > 0 ? (100 / allIds.length).toFixed(1) : '0';
+    const initPct: Record<string, string> = {};
+    allIds.forEach((id) => {
+      initPct[id] = evenPct;
+    });
+    setQuickPercentInputs(initPct);
     // Clear stale participant IDs from existing item claims
     const validIds = new Set(imported.map((p) => p.id));
     setItems((prev) =>
@@ -554,6 +603,97 @@ export function QuickSplitScreen({
     }
   };
 
+  // Live Quick Total calculations (for non-itemized group expenses)
+  const quickTotalCents = useMemo(() => parseCurrencyToCents(quickAmountInput), [quickAmountInput]);
+
+  const quickEqualSharePreview = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!selectedGroup || quickTotalCents <= 0) return map;
+    const validIds = new Set(selectedGroup.members.map((m) => m.id));
+    const validIncluded = quickIncludedIds.filter((id) => validIds.has(id));
+    if (validIncluded.length === 0) return map;
+    const shares = splitEvenly(quickTotalCents, validIncluded.length);
+    validIncluded.forEach((id, idx) => {
+      map[id] = shares[idx];
+    });
+    return map;
+  }, [selectedGroup, quickIncludedIds, quickTotalCents]);
+
+  const quickExactAllocation = useMemo(
+    () =>
+      selectedGroup
+        ? computeExactAllocation(selectedGroup.members, quickExactInputs, quickTotalCents)
+        : { map: {}, sum: 0, remaining: 0 },
+    [selectedGroup, quickExactInputs, quickTotalCents],
+  );
+
+  const quickPercentAllocation = useMemo(
+    () =>
+      selectedGroup
+        ? computePercentAllocation(selectedGroup.members, quickPercentInputs, quickTotalCents)
+        : { map: {}, pctSum: 0, remainingPct: 100 },
+    [selectedGroup, quickPercentInputs, quickTotalCents],
+  );
+
+  const quickResolvedPayerId = useMemo(
+    () =>
+      selectedGroup
+        ? resolveGroupMemberPayerId({
+            paidById,
+            participants,
+            groupMembers: selectedGroup.members,
+            currentUid: profile.uid,
+          })
+        : '',
+    [selectedGroup, paidById, participants, profile.uid],
+  );
+
+  const handleSaveQuickExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveError(null);
+    if (!selectedGroup) return;
+
+    if (!title.trim()) {
+      setSaveError('Please enter an expense description.');
+      return;
+    }
+
+    const result = buildQuickGroupExpenseShares({
+      mode: quickSplitMode,
+      totalCents: quickTotalCents,
+      currency: selectedGroup.currency,
+      members: selectedGroup.members,
+      includedIds: quickIncludedIds,
+      exactInputs: quickExactInputs,
+      percentInputs: quickPercentInputs,
+    });
+    if (!result.ok) {
+      setSaveError(result.error);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await addGroupExpense({
+        groupId: selectedGroup.id,
+        description: title.trim(),
+        amountCents: quickTotalCents,
+        paidByMemberId: quickResolvedPayerId || selectedGroup.members[0]?.id || '',
+        isSettlement: false,
+        splitMode: quickSplitMode,
+        shares: result.shares,
+        createdByUid: profile.uid,
+      });
+      onSaved('', selectedGroup.id);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save expense.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isQuickMode = entryMode === 'quick' && !isEditing && Boolean(selectedGroup);
+
   const activeParticipantObj = participants.find((p) => p.id === activeClaimer) || null;
   const activeColorToken = activeParticipantObj
     ? getAvatarColor(activeParticipantObj.colorIndex)
@@ -574,27 +714,410 @@ export function QuickSplitScreen({
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
-              {isEditing ? 'Edit Receipt Split' : 'Quick Split'}
+              {isEditing
+                ? 'Edit Receipt Split'
+                : preselectedGroupId
+                  ? 'Add Group Expense'
+                  : 'Quick Split'}
             </h1>
-            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
-              Exact cent math · Proportional tax &amp; tip
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
+              {selectedGroup && preselectedGroupId
+                ? `${selectedGroup.name} · ${selectedGroup.currency}`
+                : 'Exact cent math · Proportional tax & tip'}
             </p>
           </div>
         </div>
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          onClick={handleShareBreakdown}
-          disabled={items.length === 0}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
-        >
-          <Share2 className="w-4 h-4" />
-          Share
-        </motion.button>
+        {!isQuickMode && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={handleShareBreakdown}
+            disabled={items.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
+          >
+            <Share2 className="w-4 h-4" />
+            Share
+          </motion.button>
+        )}
       </header>
 
-      {/* AI Receipt Scanner Dropzone */}
+      {/* Top-level Entry Mode Switcher (when adding a group expense) */}
+      {!isEditing && selectedGroup && (
+        <div
+          className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#EFECE6] dark:bg-[#25221E]"
+          role="tablist"
+          aria-label="Expense entry mode"
+        >
+          {(
+            [
+              { id: 'itemized' as const, label: 'Itemized / Receipt' },
+              { id: 'quick' as const, label: 'Quick Total' },
+            ] as const
+          ).map((mode) => {
+            const active = entryMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setEntryMode(mode.id);
+                  setSaveError(null);
+                }}
+                className={`relative py-2.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                    : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="quick-split-entry-mode"
+                    transition={APPLE_SPRING}
+                    className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{mode.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Merchant, Currency, Paid By & Optional Post to Group */}
+      <section className="cupertino-card rounded-[24px] p-5 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_116px] gap-3">
+          <div>
+            <label
+              htmlFor="split-title"
+              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+            >
+              {isQuickMode ? 'Description' : 'Merchant or Bill Title'}
+            </label>
+            <input
+              id="split-title"
+              type="text"
+              value={title}
+              maxLength={isQuickMode ? 140 : 120}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={
+                isQuickMode ? 'e.g., Airbnb Cabin, Gas, Dinner' : 'e.g., Bistro Verde Dinner'
+              }
+              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="split-currency"
+              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+            >
+              Currency
+            </label>
+            <select
+              id="split-currency"
+              value={currency}
+              disabled={Boolean(selectedGroupId)}
+              onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
+              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-3 py-2.5 text-base sm:text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 disabled:opacity-60"
+            >
+              {CURRENCY_OPTIONS.map((c) => (
+                <option key={c.symbol} value={c.symbol}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              htmlFor="split-paid-by"
+              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+            >
+              Paid by
+            </label>
+            <select
+              id="split-paid-by"
+              value={isQuickMode ? quickResolvedPayerId : paidById}
+              onChange={(e) => setPaidById(e.target.value)}
+              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
+            >
+              {isQuickMode && selectedGroup
+                ? selectedGroup.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))
+                : participants.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+            </select>
+          </div>
+
+          {!isEditing && (
+            <div>
+              <label
+                htmlFor="split-group-link"
+                className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+              >
+                Post to Group (optional)
+              </label>
+              <select
+                id="split-group-link"
+                value={selectedGroupId}
+                onChange={(e) => handleSelectPostGroup(e.target.value)}
+                className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
+              >
+                <option value="">Personal Split (no group)</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.members.length} members)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {isQuickMode && selectedGroup ? (
+        <section className="cupertino-card rounded-[24px] p-5">
+          <form onSubmit={handleSaveQuickExpense} className="space-y-4">
+            <div>
+              <label
+                htmlFor="quick-exp-amount"
+                className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+              >
+                Total Amount ({selectedGroup.currency})
+              </label>
+              <input
+                id="quick-exp-amount"
+                type="text"
+                inputMode="decimal"
+                value={quickAmountInput}
+                onChange={(e) => setQuickAmountInput(e.target.value)}
+                placeholder="0.00"
+                className="font-money w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
+              />
+            </div>
+
+            {/* Split Mode Segmented Picker */}
+            <div>
+              <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5">
+                Split Mode
+              </span>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6] dark:bg-[#25221E]">
+                {(['equal', 'exact', 'percent'] as const).map((mode) => {
+                  const active = quickSplitMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        setQuickSplitMode(mode);
+                        setSaveError(null);
+                      }}
+                      className={`relative py-2 rounded-full text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                        active
+                          ? 'text-[#1C1917] dark:text-[#F5F5F4]'
+                          : 'text-[#78716C] dark:text-[#A8A29E]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="quick-group-split-mode"
+                          transition={APPLE_SPRING}
+                          className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{mode}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mode Content */}
+            {quickSplitMode === 'equal' && (
+              <div className="space-y-2.5">
+                <div className="rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-medium flex items-center justify-between bg-[#F6F4EF] dark:bg-white/[0.05] text-[#78716C] dark:text-[#A8A29E]">
+                  <span>Tap members to include</span>
+                  <span>
+                    {quickIncludedIds.length} of {selectedGroup.members.length} selected
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {selectedGroup.members.map((m) => {
+                    const checked = quickIncludedIds.includes(m.id);
+                    const share = quickEqualSharePreview[m.id] ?? 0;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          setQuickIncludedIds((prev) =>
+                            prev.includes(m.id)
+                              ? prev.filter((id) => id !== m.id)
+                              : [...prev, m.id],
+                          )
+                        }
+                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 min-h-[58px] rounded-2xl border transition-colors cursor-pointer ${
+                          checked
+                            ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border-[#2D7A5E]/30 dark:border-emerald-800/70'
+                            : 'bg-[#FAF9F6] dark:bg-[#141311]/60 border-[#1C1917]/[0.07] dark:border-white/[0.06] opacity-60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
+                          <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                            {m.name}
+                          </span>
+                        </div>
+                        <span className="font-money text-xs font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                          {checked ? formatCents(share, selectedGroup.currency) : '—'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {quickSplitMode === 'exact' && (
+              <div className="space-y-2.5">
+                <div
+                  className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
+                    quickExactAllocation.remaining === 0 && quickTotalCents > 0
+                      ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
+                      : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
+                  }`}
+                >
+                  <span>
+                    {quickExactAllocation.remaining === 0 && quickTotalCents > 0
+                      ? 'Exact match!'
+                      : quickExactAllocation.remaining >= 0
+                        ? 'Remaining to allocate'
+                        : 'Over allocated'}
+                  </span>
+                  <span className="font-money">
+                    {formatCents(Math.abs(quickExactAllocation.remaining), selectedGroup.currency)}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {selectedGroup.members.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
+                        <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                          {m.name}
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={quickExactInputs[m.id] || ''}
+                        onChange={(e) =>
+                          setQuickExactInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
+                        }
+                        placeholder="0.00"
+                        className="font-money w-28 text-right rounded-xl bg-[#FFFFFF] dark:bg-[#1D1B18] border border-[#1C1917]/10 dark:border-white/10 px-2.5 py-1.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {quickSplitMode === 'percent' && (
+              <div className="space-y-2.5">
+                <div
+                  className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
+                    Math.abs(quickPercentAllocation.pctSum - 100) <= 0.05
+                      ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
+                      : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
+                  }`}
+                >
+                  <span>Total percentage</span>
+                  <span className="font-money">
+                    {quickPercentAllocation.pctSum.toFixed(1)}% / 100%
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {selectedGroup.members.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
+                        <div className="min-w-0">
+                          <span className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                            {m.name}
+                          </span>
+                          <span className="block font-money text-[11px] text-[#78716C] dark:text-[#A8A29E]">
+                            {formatCents(
+                              quickPercentAllocation.map[m.id] ?? 0,
+                              selectedGroup.currency,
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={quickPercentInputs[m.id] || ''}
+                          onChange={(e) =>
+                            setQuickPercentInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
+                          }
+                          placeholder="0"
+                          className="font-money w-20 text-right rounded-xl bg-[#FFFFFF] dark:bg-[#1D1B18] border border-[#1C1917]/10 dark:border-white/10 px-2.5 py-1.5 text-base sm:text-sm text-[#1C1917] dark:text-[#F5F5F4]"
+                        />
+                        <span className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
+                          %
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {saveError && (
+              <div className="rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/15 border border-[#D96B52]/30 px-3.5 py-2.5 text-xs text-[#B8543B] dark:text-[#F09A84]">
+                {saveError}
+              </div>
+            )}
+
+            <motion.button
+              type="submit"
+              whileTap={{ scale: 0.97 }}
+              disabled={saving}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>{saving ? 'Adding...' : 'Add to Group Ledger'}</span>
+            </motion.button>
+          </form>
+        </section>
+      ) : (
+        <>
+          {/* AI Receipt Scanner Dropzone */}
       <section
         ref={scanSectionRef}
         onDragOver={(e) => {
@@ -737,98 +1260,6 @@ export function QuickSplitScreen({
             </button>
           </div>
         )}
-      </section>
-
-      {/* Merchant, Currency, Paid By & Optional Post to Group */}
-      <section className="cupertino-card rounded-[24px] p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_116px] gap-3">
-          <div>
-            <label
-              htmlFor="split-title"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-            >
-              Merchant or Bill Title
-            </label>
-            <input
-              id="split-title"
-              type="text"
-              value={title}
-              maxLength={120}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Bistro Verde Dinner"
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="split-currency"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-            >
-              Currency
-            </label>
-            <select
-              id="split-currency"
-              value={currency}
-              disabled={Boolean(selectedGroupId)}
-              onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-3 py-2.5 text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 disabled:opacity-60"
-            >
-              {CURRENCY_OPTIONS.map((c) => (
-                <option key={c.symbol} value={c.symbol}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="split-paid-by"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-            >
-              Paid by
-            </label>
-            <select
-              id="split-paid-by"
-              value={paidById}
-              onChange={(e) => setPaidById(e.target.value)}
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-            >
-              {participants.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {!isEditing && (
-            <div>
-              <label
-                htmlFor="split-group-link"
-                className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-              >
-                Post to Group (optional)
-              </label>
-              <select
-                id="split-group-link"
-                value={selectedGroupId}
-                onChange={(e) => handleSelectPostGroup(e.target.value)}
-                className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-              >
-                <option value="">Personal Split (no group)</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({g.members.length} members)
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
       </section>
 
       {/* 1-Tap Claiming Participant Chip Bar */}
@@ -1424,6 +1855,8 @@ export function QuickSplitScreen({
           </motion.button>
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

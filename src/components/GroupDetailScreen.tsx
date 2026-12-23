@@ -25,15 +25,11 @@ import type {
   UserProfile,
 } from '../types/chopsteaks';
 import {
-  computeExactAllocation,
   computeGroupBalances,
-  computePercentAllocation,
   formatCents,
   formatGroupSettleUpText,
   formatRelativeTime,
-  parseCurrencyToCents,
   simplifyDebts,
-  splitEvenly,
 } from '../lib/math';
 import {
   addGroupExpense,
@@ -50,8 +46,6 @@ import { APPLE_EASE, APPLE_SPRING, AppleModal, TiltHeroCard } from './MotionPrim
 interface GroupDetailScreenProps {
   profile: UserProfile;
   group: ExpenseGroup;
-  addExpenseOpen: boolean;
-  onSetAddExpenseOpen: (open: boolean) => void;
   onBack: () => void;
   onScanForGroup: (groupId: string) => void;
   onOpenSettings?: () => void;
@@ -59,7 +53,6 @@ interface GroupDetailScreenProps {
 }
 
 type GroupTab = 'expenses' | 'balances' | 'settle';
-type ModalSplitMode = 'equal' | 'exact' | 'percent';
 
 const GROUP_TAB_ORDER: readonly GroupTab[] = ['expenses', 'balances', 'settle'] as const;
 
@@ -86,8 +79,6 @@ const TAB_SLIDE_TRANSITION = {
 export function GroupDetailScreen({
   profile,
   group,
-  addExpenseOpen,
-  onSetAddExpenseOpen,
   onBack,
   onScanForGroup,
   onOpenSettings,
@@ -145,23 +136,10 @@ export function GroupDetailScreen({
   } | null>(null);
   const [removingMember, setRemovingMember] = useState(false);
 
-  // Add Expense Modal state
   const myMember = useMemo(
     () => group.members.find((m) => m.uid === profile.uid) || group.members[0],
     [group.members, profile.uid],
   );
-
-  const [expDesc, setExpDesc] = useState('');
-  const [expAmount, setExpAmount] = useState('');
-  const [expPaidBy, setExpPaidBy] = useState(myMember?.id || '');
-  const [expMode, setExpMode] = useState<ModalSplitMode>('equal');
-  const [includedIds, setIncludedIds] = useState<string[]>(() =>
-    group.members.map((m) => m.id),
-  );
-  const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
-  const [percentInputs, setPercentInputs] = useState<Record<string, string>>({});
-  const [submittingExpense, setSubmittingExpense] = useState(false);
-  const [expenseError, setExpenseError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoadingExpenses(true);
@@ -171,23 +149,6 @@ export function GroupDetailScreen({
     });
     return unsub;
   }, [group.id]);
-
-  // Keep includedIds & paidBy synced when modal opens or members change
-  useEffect(() => {
-    if (addExpenseOpen) {
-      setExpenseError(null);
-      setExpPaidBy(myMember?.id || group.members[0]?.id || '');
-      const allIds = group.members.map((m) => m.id);
-      setIncludedIds(allIds);
-      const evenPct = allIds.length > 0 ? (100 / allIds.length).toFixed(1) : '0';
-      const initPct: Record<string, string> = {};
-      allIds.forEach((id) => {
-        initPct[id] = evenPct;
-      });
-      setPercentInputs(initPct);
-      setExactInputs({});
-    }
-  }, [addExpenseOpen, group.members, myMember?.id]);
 
   const { totalSpendCents, balances } = useMemo(
     () => computeGroupBalances(group.members, expenses),
@@ -355,94 +316,6 @@ export function GroupDetailScreen({
     } finally {
       setActionBusy(false);
       setConfirmAction(null);
-    }
-  };
-
-  // Live Add Expense calculations
-  const totalExpCents = useMemo(() => parseCurrencyToCents(expAmount), [expAmount]);
-
-  const equalSharePreview = useMemo(() => {
-    const map: Record<string, number> = {};
-    if (includedIds.length === 0 || totalExpCents <= 0) return map;
-    const shares = splitEvenly(totalExpCents, includedIds.length);
-    includedIds.forEach((id, idx) => {
-      map[id] = shares[idx];
-    });
-    return map;
-  }, [includedIds, totalExpCents]);
-
-  const exactAllocation = useMemo(
-    () => computeExactAllocation(group.members, exactInputs, totalExpCents),
-    [group.members, exactInputs, totalExpCents],
-  );
-
-  const percentAllocation = useMemo(
-    () => computePercentAllocation(group.members, percentInputs, totalExpCents),
-    [group.members, percentInputs, totalExpCents],
-  );
-
-  const handleSubmitExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setExpenseError(null);
-
-    if (!expDesc.trim()) {
-      setExpenseError('Please enter an expense description.');
-      return;
-    }
-    if (totalExpCents <= 0) {
-      setExpenseError('Enter a valid amount greater than 0.');
-      return;
-    }
-
-    let shares: Record<string, number> = {};
-    if (expMode === 'equal') {
-      if (includedIds.length === 0) {
-        setExpenseError('Select at least one member to split this expense.');
-        return;
-      }
-      shares = equalSharePreview;
-    } else if (expMode === 'exact') {
-      if (exactAllocation.remaining !== 0) {
-        setExpenseError(
-          `Exact shares must add up to ${formatCents(totalExpCents, group.currency)} (${formatCents(
-            Math.abs(exactAllocation.remaining),
-            group.currency,
-          )} ${exactAllocation.remaining > 0 ? 'remaining' : 'over'}).`,
-        );
-        return;
-      }
-      shares = exactAllocation.map;
-    } else {
-      if (Math.abs(percentAllocation.pctSum - 100) > 0.05) {
-        setExpenseError(
-          `Percentages must total 100% (currently ${percentAllocation.pctSum.toFixed(1)}%).`,
-        );
-        return;
-      }
-      shares = percentAllocation.map;
-    }
-
-    setSubmittingExpense(true);
-    try {
-      await addGroupExpense({
-        groupId: group.id,
-        description: expDesc.trim(),
-        amountCents: totalExpCents,
-        paidByMemberId: expPaidBy || group.members[0]?.id || '',
-        isSettlement: false,
-        splitMode: expMode,
-        shares,
-        createdByUid: profile.uid,
-      });
-      setExpDesc('');
-      setExpAmount('');
-      setExpMode('equal');
-      onSetAddExpenseOpen(false);
-      onToast('Expense added to group.');
-    } catch (err) {
-      setExpenseError(err instanceof Error ? err.message : 'Unable to save expense.');
-    } finally {
-      setSubmittingExpense(false);
     }
   };
 
@@ -1147,286 +1020,6 @@ export function GroupDetailScreen({
           })()}
       </AppleModal>
 
-      {/* Add Expense Modal (Equal / Exact / Percent) */}
-      <AppleModal
-        open={addExpenseOpen}
-        onClose={() => !submittingExpense && onSetAddExpenseOpen(false)}
-        maxWidthClass="sm:max-w-lg"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-            Add Group Expense
-          </h2>
-          <button
-            type="button"
-            onClick={() => onSetAddExpenseOpen(false)}
-            aria-label="Close modal"
-            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#78716C] hover:bg-[#F1EFEA] dark:hover:bg-white/10 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmitExpense} className="space-y-4">
-          <div>
-            <label
-              htmlFor="exp-desc"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-            >
-              Description
-            </label>
-            <input
-              id="exp-desc"
-              type="text"
-              autoFocus
-              maxLength={140}
-              value={expDesc}
-              onChange={(e) => setExpDesc(e.target.value)}
-              placeholder="e.g., Airbnb Cabin, Gas, Dinner"
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="exp-amount"
-                className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-              >
-                Total Amount ({group.currency})
-              </label>
-              <input
-                id="exp-amount"
-                type="text"
-                inputMode="decimal"
-                value={expAmount}
-                onChange={(e) => setExpAmount(e.target.value)}
-                placeholder="0.00"
-                className="font-money w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="exp-paid-by"
-                className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
-              >
-                Paid by
-              </label>
-              <select
-                id="exp-paid-by"
-                value={expPaidBy}
-                onChange={(e) => setExpPaidBy(e.target.value)}
-                className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25"
-              >
-                {group.members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Split Mode Segmented Picker */}
-          <div>
-            <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5">
-              Split Mode
-            </span>
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#EFECE6] dark:bg-[#25221E]">
-              {(['equal', 'exact', 'percent'] as const).map((mode) => {
-                const active = expMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setExpMode(mode)}
-                    className={`relative py-2 rounded-full text-xs font-semibold capitalize transition-colors cursor-pointer ${
-                      active
-                        ? 'text-[#1C1917] dark:text-[#F5F5F4]'
-                        : 'text-[#78716C] dark:text-[#A8A29E]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="expense-split-mode"
-                        transition={APPLE_SPRING}
-                        className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-sm"
-                      />
-                    )}
-                    <span className="relative z-10">{mode}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Mode Content */}
-          {expMode === 'equal' && (
-            <div className="space-y-2.5">
-              <div className="rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-medium flex items-center justify-between bg-[#F6F4EF] dark:bg-white/[0.05] text-[#78716C] dark:text-[#A8A29E]">
-                <span>Tap members to include</span>
-                <span>
-                  {includedIds.length} of {group.members.length} selected
-                </span>
-              </div>
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {group.members.map((m) => {
-                  const checked = includedIds.includes(m.id);
-                  const share = equalSharePreview[m.id] ?? 0;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        setIncludedIds((prev) =>
-                          prev.includes(m.id)
-                            ? prev.filter((id) => id !== m.id)
-                            : [...prev, m.id],
-                        )
-                      }
-                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 min-h-[58px] rounded-2xl border transition-colors cursor-pointer ${
-                        checked
-                          ? 'bg-[#E9F1EC]/75 dark:bg-emerald-950/35 border-[#2D7A5E]/30 dark:border-emerald-800/70'
-                          : 'bg-[#FAF9F6] dark:bg-[#141311]/60 border-[#1C1917]/[0.07] dark:border-white/[0.06] opacity-60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
-                        <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                          {m.name}
-                        </span>
-                      </div>
-                      <span className="font-money text-xs font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-                        {checked ? formatCents(share, group.currency) : '—'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {expMode === 'exact' && (
-            <div className="space-y-2.5">
-              <div
-                className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
-                  exactAllocation.remaining === 0 && totalExpCents > 0
-                    ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
-                    : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
-                }`}
-              >
-                <span>
-                  {exactAllocation.remaining === 0 && totalExpCents > 0
-                    ? 'Exact match!'
-                    : exactAllocation.remaining >= 0
-                      ? 'Remaining to allocate'
-                      : 'Over allocated'}
-                </span>
-                <span className="font-money">
-                  {formatCents(Math.abs(exactAllocation.remaining), group.currency)}
-                </span>
-              </div>
-
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {group.members.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
-                      <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                        {m.name}
-                      </span>
-                    </div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={exactInputs[m.id] || ''}
-                      onChange={(e) =>
-                        setExactInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
-                      }
-                      placeholder="0.00"
-                      className="font-money w-28 text-right rounded-xl bg-[#FFFFFF] dark:bg-[#1D1B18] border border-[#1C1917]/10 dark:border-white/10 px-2.5 py-1.5 text-sm text-[#1C1917] dark:text-[#F5F5F4]"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {expMode === 'percent' && (
-            <div className="space-y-2.5">
-              <div
-                className={`rounded-2xl px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center justify-between ${
-                  Math.abs(percentAllocation.pctSum - 100) <= 0.05
-                    ? 'bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300'
-                    : 'bg-[#F6EFE2] dark:bg-amber-950/40 text-[#A67128] dark:text-amber-200'
-                }`}
-              >
-                <span>Total percentage</span>
-                <span className="font-money">
-                  {percentAllocation.pctSum.toFixed(1)}% / 100%
-                </span>
-              </div>
-
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {group.members.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 min-h-[58px] rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/[0.08] dark:border-white/[0.08]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <AvatarBadge name={m.name} colorIndex={m.colorIndex} size="xs" />
-                      <div className="min-w-0">
-                        <span className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
-                          {m.name}
-                        </span>
-                        <span className="block leading-4 font-money text-[11px] text-[#78716C] dark:text-[#A8A29E]">
-                          {formatCents(percentAllocation.map[m.id] ?? 0, group.currency)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={0}
-                        max={100}
-                        value={percentInputs[m.id] || ''}
-                        onChange={(e) =>
-                          setPercentInputs((prev) => ({
-                            ...prev,
-                            [m.id]: e.target.value,
-                          }))
-                        }
-                        className="font-money w-20 text-right rounded-xl bg-[#FFFFFF] dark:bg-[#1D1B18] border border-[#1C1917]/10 dark:border-white/10 px-2.5 py-1.5 text-sm text-[#1C1917] dark:text-[#F5F5F4]"
-                      />
-                      <span className="text-xs font-semibold text-[#78716C]">%</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {expenseError && (
-            <div className="rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/15 border border-[#D96B52]/30 px-3.5 py-2.5 text-xs text-[#B8543B] dark:text-[#F09A84]">
-              {expenseError}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submittingExpense}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm disabled:opacity-60 cursor-pointer min-h-[48px]"
-          >
-            {submittingExpense && <Loader2 className="w-4 h-4 animate-spin" />}
-            {submittingExpense ? 'Saving Expense...' : 'Save Expense'}
-          </button>
-        </form>
-      </AppleModal>
     </div>
   );
 }

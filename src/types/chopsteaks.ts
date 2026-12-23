@@ -247,5 +247,11 @@ export type AppRoute =
   | { view: 'home' }
   | { view: 'groups' }
   | { view: 'group-detail'; groupId: string }
-  | { view: 'quick-split'; splitId?: string; autoScan?: boolean; preselectedGroupId?: string }
+  | {
+      view: 'quick-split';
+      splitId?: string;
+      autoScan?: boolean;
+      preselectedGroupId?: string;
+      initialEntryMode?: 'itemized' | 'quick';
+    }
   | { view: 'settings' };
