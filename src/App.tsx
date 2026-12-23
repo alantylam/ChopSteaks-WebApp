@@ -14,12 +14,13 @@ import {
   deleteReceiptSplit,
   ensureUserProfile,
   getReceiptSplit,
+  subscribeGroupExpenses,
   subscribeUserGroups,
   subscribeUserProfile,
   subscribeUserSplits,
   updateSplitSettlement,
 } from './lib/firestoreService';
-import { hashToColorIndex } from './lib/math';
+import { computeLinkedSplitStatuses, hashToColorIndex } from './lib/math';
 import {
   getActiveMainTab,
   type AppRoute,
@@ -44,6 +45,9 @@ function ChopSteaksApp() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [splits, setSplits] = useState<ReceiptSplit[]>([]);
   const [groups, setGroups] = useState<ExpenseGroup[]>([]);
+  const [groupExpensesByGroupId, setGroupExpensesByGroupId] = useState<
+    Record<string, GroupExpense[]>
+  >({});
   const [dataLoading, setDataLoading] = useState(true);
 
   const [route, setRoute] = useState<AppRoute>({ view: 'home' });
@@ -71,6 +75,7 @@ function ChopSteaksApp() {
         setProfile(null);
         setSplits([]);
         setGroups([]);
+        setGroupExpensesByGroupId({});
         setLoadedLinkedSplit(null);
         setDataLoading(false);
         setRoute({ view: 'home' });
@@ -130,6 +135,56 @@ function ChopSteaksApp() {
       unsubGroups?.();
     };
   }, [authReady, user, uid]);
+
+  // Subscribe to expenses for groups referenced by the user's group-linked splits
+  const referencedGroupIdsKey = useMemo(() => {
+    const memberGroupIds = new Set(groups.map((g) => g.id));
+    const ids = new Set<string>();
+    for (const s of splits) {
+      const gid = s.groupId?.trim();
+      if (gid && memberGroupIds.has(gid)) {
+        ids.add(gid);
+      }
+    }
+    return Array.from(ids).sort().join(',');
+  }, [splits, groups]);
+
+  useEffect(() => {
+    if (!uid || !referencedGroupIdsKey) {
+      setGroupExpensesByGroupId({});
+      return;
+    }
+
+    const groupIds = referencedGroupIdsKey.split(',');
+    const validSet = new Set(groupIds);
+    setGroupExpensesByGroupId((prev) => {
+      let changed = false;
+      const next: Record<string, GroupExpense[]> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (validSet.has(k)) {
+          next[k] = v;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+
+    const unsubs = groupIds.map((gid) =>
+      subscribeGroupExpenses(gid, (list) => {
+        setGroupExpensesByGroupId((prev) => ({ ...prev, [gid]: list }));
+      }),
+    );
+
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [uid, referencedGroupIdsKey]);
+
+  const groupSplitStatuses = useMemo(
+    () => computeLinkedSplitStatuses(splits, groups, groupExpensesByGroupId),
+    [splits, groups, groupExpensesByGroupId],
+  );
 
   // Sync Dark Theme class on <html>
   const isDark = Boolean(profile?.darkMode);
@@ -434,14 +489,29 @@ function ChopSteaksApp() {
                   profile={profile}
                   splits={splits}
                   groups={groups}
+                  groupSplitStatuses={groupSplitStatuses}
                   loading={dataLoading}
-                  onOpenQuickSplit={(opts) =>
+                  onOpenQuickSplit={(opts) => {
+                    const split = opts?.splitId
+                      ? splits.find((s) => s.id === opts.splitId)
+                      : undefined;
+                    const linkedExpense = split?.groupId
+                      ? (groupExpensesByGroupId[split.groupId] || []).find(
+                          (e) => !e.isSettlement && e.linkedSplitId === split.id,
+                        )
+                      : undefined;
                     setRoute({
                       view: 'quick-split',
                       splitId: opts?.splitId,
                       autoScan: opts?.autoScan,
-                    })
-                  }
+                      ...(linkedExpense
+                        ? {
+                            editingGroupExpense: linkedExpense,
+                            initialViewMode: 'view' as const,
+                          }
+                        : {}),
+                    });
+                  }}
                   onOpenGroups={() => setRoute({ view: 'groups' })}
                   onOpenGroupDetail={(groupId) =>
                     setRoute({ view: 'group-detail', groupId })
@@ -470,6 +540,7 @@ function ChopSteaksApp() {
                   autoScan={route.autoScan}
                   preselectedGroupId={route.preselectedGroupId}
                   initialEntryMode={route.initialEntryMode}
+                  initialViewMode={route.initialViewMode}
                   onBack={() => {
                     if (route.preselectedGroupId) {
                       setRoute({ view: 'group-detail', groupId: route.preselectedGroupId });
@@ -480,7 +551,11 @@ function ChopSteaksApp() {
                   onSaved={(splitId, postedGroupId) => {
                     if (route.editingGroupExpense && postedGroupId) {
                       showToast('Group expense updated.');
-                      setRoute({ view: 'group-detail', groupId: postedGroupId });
+                      setRoute(
+                        route.preselectedGroupId
+                          ? { view: 'group-detail', groupId: postedGroupId }
+                          : { view: 'home' },
+                      );
                     } else if (postedGroupId) {
                       showToast(
                         splitId

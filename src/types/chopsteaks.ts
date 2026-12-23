@@ -254,6 +254,7 @@ export type AppRoute =
       autoScan?: boolean;
       preselectedGroupId?: string;
       initialEntryMode?: 'itemized' | 'quick';
+      initialViewMode?: 'view' | 'edit';
       editingGroupExpense?: GroupExpense;
     }
   | { view: 'settings' };

@@ -31,6 +31,7 @@ interface HomeScreenProps {
   profile: UserProfile;
   splits: ReceiptSplit[];
   groups: ExpenseGroup[];
+  groupSplitStatuses?: Readonly<Record<string, 'open' | 'settled'>>;
   loading: boolean;
   onOpenQuickSplit: (opts?: { splitId?: string; autoScan?: boolean }) => void;
   onOpenGroups: () => void;
@@ -45,6 +46,7 @@ export function HomeScreen({
   profile,
   splits,
   groups,
+  groupSplitStatuses,
   loading,
   onOpenQuickSplit,
   onOpenGroups,
@@ -53,8 +55,12 @@ export function HomeScreen({
   onToggleSplitStatus,
   onDeleteSplit,
 }: HomeScreenProps) {
-  const openSplits = splits.filter((s) => s.status === 'open');
-  const settledSplits = splits.filter((s) => s.status === 'settled');
+  const getEffectiveStatus = (split: ReceiptSplit): 'open' | 'settled' =>
+    split.groupId?.trim() && groupSplitStatuses?.[split.id]
+      ? groupSplitStatuses[split.id]
+      : split.status;
+  const openSplits = splits.filter((s) => getEffectiveStatus(s) === 'open');
+  const settledSplits = splits.filter((s) => getEffectiveStatus(s) === 'settled');
   const openTotalCents = openSplits.reduce((sum, s) => sum + s.totalCents, 0);
   const settledPercent =
     splits.length > 0 ? Math.round((settledSplits.length / splits.length) * 100) : 100;
@@ -226,7 +232,7 @@ export function HomeScreen({
         ) : (
           <div className="space-y-3">
             {splits.map((split, index) => {
-              const isSettled = split.status === 'settled';
+              const isSettled = getEffectiveStatus(split) === 'settled';
               const isGroupSplit = Boolean(split.groupId?.trim());
               const settlementProgressLabel = (() => {
                 if (isGroupSplit || isSettled) return '';
