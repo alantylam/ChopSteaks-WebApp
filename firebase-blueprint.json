@@ -93,6 +93,10 @@
           "type": "string",
           "enum": ["open", "settled"]
         },
+        "settledParticipantIds": {
+          "type": "array",
+          "description": "Optional list of up to 20 participant IDs who have settled their portion of a Quick Split."
+        },
         "participants": {
           "type": "array",
           "description": "Up to 20 participants with id, name, colorIndex, and optional linkedMemberId."

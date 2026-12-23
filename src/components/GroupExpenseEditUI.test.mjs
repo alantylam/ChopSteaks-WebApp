@@ -177,6 +177,7 @@ describe('QuickSplitScreen group expense editing', () => {
       React.createElement(QuickSplitScreen, {
         profile: makeProfile({ uid: 'u1' }),
         existingSplit: makeSplit({ ownerUid: 'u1', groupId: '' }),
+        initialViewMode: 'edit',
         groups: [],
         onBack: () => {},
         onSaved: () => {},
@@ -186,6 +187,65 @@ describe('QuickSplitScreen group expense editing', () => {
 
     assert.match(html, /Edit Receipt Split/);
     assert.match(html, /aria-label="Delete receipt split"/);
+  });
+
+  it('defaults existing personal Quick Split to view/settlement mode with Edit button and per-person toggles', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        existingSplit: makeSplit({
+          ownerUid: 'u1',
+          groupId: '',
+          paidById: 'm1',
+          participants: [
+            { id: 'm1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+            { id: 'm2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+            { id: 'm3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+          ],
+          items: [
+            { id: 'itm_1', name: 'Steak', quantity: 1, unitPriceCents: 3000, claimedBy: ['m1', 'm2', 'm3'] },
+          ],
+          taxCents: 0,
+          tipCents: 0,
+          totalCents: 3000,
+          settledParticipantIds: ['m2'],
+        }),
+        groups: [],
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+
+    assert.match(html, /Steakhouse Dinner/);
+    assert.match(html, /Per-Person Settlement/);
+    assert.match(html, /aria-label="Edit split"/);
+    assert.match(html, /aria-label="Delete receipt split"/);
+    assert.match(html, /1 of 2 settled/);
+    assert.match(html, /Mark Bob as unpaid/);
+    assert.match(html, /Mark Cara as settled/);
+    assert.match(html, /Mark Paid/);
+    assert.doesNotMatch(html, /Save Split/);
+    assert.doesNotMatch(html, /Edit Receipt Split/);
+  });
+
+  it('defaults existing group-linked split without editingGroupExpense to read-only view mode', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(QuickSplitScreen, {
+        profile: makeProfile({ uid: 'u1' }),
+        existingSplit: makeSplit({ ownerUid: 'u1', groupId: 'g1' }),
+        groups: [makeGroup()],
+        onBack: () => {},
+        onSaved: () => {},
+        onToast: () => {},
+      }),
+    );
+
+    assert.match(html, /Steakhouse Dinner/);
+    assert.match(html, /Settlement for group splits is managed in the group ledger\./);
+    assert.match(html, /aria-label="Edit split"/);
+    assert.doesNotMatch(html, /Mark Paid/);
+    assert.doesNotMatch(html, /Save Split/);
   });
 
   it('hides Delete button for new splits, new group expenses, and non-owner splits without group expense context', () => {
@@ -226,4 +286,3 @@ describe('QuickSplitScreen group expense editing', () => {
     assert.doesNotMatch(nonOwnerSplitHtml, /aria-label="Delete (receipt split|group expense)"/);
   });
 });
-

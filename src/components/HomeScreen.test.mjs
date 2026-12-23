@@ -115,4 +115,31 @@ describe('HomeScreen Recent Splits badges', () => {
     assert.match(html, /<button[^>]*>Pending<\/button>/);
     assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
   });
+
+  it('shows partial per-person settlement progress on open standalone quick split', () => {
+    const html = renderHome([
+      makeSplit({
+        id: 'spl_partial',
+        groupId: '',
+        status: 'open',
+        paidById: 'p1',
+        participants: [
+          { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+          { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+          { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+        ],
+        items: [
+          { id: 'itm_1', name: 'Platter', quantity: 1, unitPriceCents: 3000, claimedBy: ['p1', 'p2', 'p3'] },
+        ],
+        taxCents: 0,
+        tipCents: 0,
+        totalCents: 3000,
+        settledParticipantIds: ['p2'],
+      }),
+    ]);
+
+    assert.match(html, /1\/2 paid/);
+    assert.match(html, /<button[^>]*>Pending<\/button>/);
+  });
 });
+

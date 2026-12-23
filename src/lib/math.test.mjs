@@ -10,6 +10,7 @@ import {
   computeGroupBalances,
   computePercentAllocation,
   computeSplitBreakdown,
+  computeSplitSettlementSummary,
   deriveQuickExpenseEditState,
   formatCents,
   formatGroupSettleUpText,
@@ -28,8 +29,10 @@ import {
   parseCurrencyToCents,
   parseTipPercentInput,
   resolveGroupMemberPayerId,
+  sanitizeSettledParticipantIds,
   simplifyDebts,
   splitEvenly,
+  toggleParticipantSettlement,
 } from './math.ts';
 
 test('formatCents and parseCurrencyToCents handle standard, negative, and JPY amounts', () => {
@@ -742,5 +745,112 @@ test('isCurrentUserParticipant identifies personal, legacy, and group-linked cur
   assert.equal(isCurrentUserParticipant({ id: 'me', linkedMemberId: 'm_me' }, '', groupMembers), false);
 });
 
+test('sanitizeSettledParticipantIds deduplicates, removes payer and unknown IDs, and caps at 20', () => {
+  const participants = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}` }));
+  const input = [
+    'p0', // payer -> removed
+    'p1',
+    'p1', // duplicate -> removed
+    'unknown', // not in participants -> removed
+    '', // empty -> removed
+    ...Array.from({ length: 24 }, (_, i) => `p${i + 1}`),
+  ];
+  const result = sanitizeSettledParticipantIds(input, participants, 'p0');
+  assert.equal(result.length, 20);
+  assert.equal(result[0], 'p1');
+  assert.equal(result.includes('p0'), false);
+  assert.equal(result.includes('unknown'), false);
+  assert.deepEqual(sanitizeSettledParticipantIds(undefined, participants, 'p0'), []);
+});
 
+test('computeSplitSettlementSummary computes owing/settled counts, cents, and excludes zero-share non-payers', () => {
+  const participants = [
+    { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+    { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+    { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+    { id: 'p4', name: 'Dana', colorIndex: 3, linkedMemberId: '' },
+  ];
+  const calc = computeSplitBreakdown({
+    participants,
+    items: [
+      { id: 'i1', name: 'Steak', quantity: 1, unitPriceCents: 3000, claimedBy: ['p1'] },
+      { id: 'i2', name: 'Pasta', quantity: 1, unitPriceCents: 2000, claimedBy: ['p2'] },
+      { id: 'i3', name: 'Salad', quantity: 1, unitPriceCents: 1000, claimedBy: ['p3'] },
+    ],
+    taxCents: 0,
+    tipCents: 0,
+    paidById: 'p1',
+  });
 
+  // Partially settled: p2 paid, p3 unpaid, p4 has $0 share, p1 is payer
+  const partial = computeSplitSettlementSummary({
+    participants,
+    paidById: 'p1',
+    status: 'open',
+    settledParticipantIds: ['p1', 'p2', 'p4', 'ghost'],
+    calc,
+  });
+  assert.deepEqual(partial.owingIds, ['p2', 'p3']);
+  assert.deepEqual(partial.settledIds, ['p2']);
+  assert.equal(partial.owingCount, 2);
+  assert.equal(partial.settledCount, 1);
+  assert.equal(partial.settledCents, 2000);
+  assert.equal(partial.remainingCents, 1000);
+  assert.equal(partial.allSettled, false);
+
+  // All owing participants settled
+  const complete = computeSplitSettlementSummary({
+    participants,
+    paidById: 'p1',
+    status: 'open',
+    settledParticipantIds: ['p2', 'p3'],
+    calc,
+  });
+  assert.equal(complete.settledCount, 2);
+  assert.equal(complete.remainingCents, 0);
+  assert.equal(complete.allSettled, true);
+});
+
+test('toggleParticipantSettlement auto-settles when last debtor pays, reopens when unmarked, and ignores payer/non-owing', () => {
+  const owingIds = ['p2', 'p3'];
+
+  // Ignore payer
+  assert.deepEqual(
+    toggleParticipantSettlement({
+      participantId: 'p1',
+      currentSettledIds: ['p2'],
+      owingIds,
+      paidById: 'p1',
+    }),
+    { settledParticipantIds: ['p2'], status: 'open' },
+  );
+
+  // Ignore non-owing participant
+  assert.deepEqual(
+    toggleParticipantSettlement({
+      participantId: 'p4',
+      currentSettledIds: ['p2'],
+      owingIds,
+      paidById: 'p1',
+    }),
+    { settledParticipantIds: ['p2'], status: 'open' },
+  );
+
+  // Mark final owing participant settled -> status becomes 'settled'
+  const settledResult = toggleParticipantSettlement({
+    participantId: 'p3',
+    currentSettledIds: ['p2'],
+    owingIds,
+    paidById: 'p1',
+  });
+  assert.deepEqual(settledResult, { settledParticipantIds: ['p2', 'p3'], status: 'settled' });
+
+  // Unmark one -> status reopens to 'open'
+  const reopenedResult = toggleParticipantSettlement({
+    participantId: 'p2',
+    currentSettledIds: ['p2', 'p3'],
+    owingIds,
+    paidById: 'p1',
+  });
+  assert.deepEqual(reopenedResult, { settledParticipantIds: ['p3'], status: 'open' });
+});

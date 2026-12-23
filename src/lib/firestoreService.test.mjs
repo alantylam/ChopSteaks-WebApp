@@ -102,6 +102,7 @@ const {
   subscribeUserSplits,
   syncMemberETransferEmailAcrossGroups,
   updateGroupExpense,
+  updateSplitSettlement,
   updateUserProfile,
 } = await import('./firestoreService.ts');
 
@@ -542,4 +543,75 @@ describe('firestoreService', () => {
     assert.equal(calls.updateDoc[0].data.members[1].uid, '');
     assert.equal(calls.updateDoc[0].data.members[1].eTransferEmail, '');
   });
+
+  it('saveReceiptSplit sanitizes settledParticipantIds, updateSplitSettlement persists them, and mapSplitDoc backfills legacy settled splits', async () => {
+    await saveReceiptSplit({
+      uid: 'u1',
+      title: 'Tacos',
+      currency: 'C$',
+      status: 'open',
+      settledParticipantIds: ['p1', 'p2', 'p2', 'ghost'],
+      participants: [
+        { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+        { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+      ],
+      items: [],
+      taxCents: 0,
+      tipCents: 0,
+      tipPercent: 0,
+      paidById: 'p1',
+      totalCents: 0,
+      groupId: '',
+    });
+    assert.deepEqual(calls.setDoc[0].data.settledParticipantIds, ['p2']);
+
+    resetMocks();
+    await updateSplitSettlement('spl_1', ['p2', 'p2', 'p3'], 'settled');
+    assert.equal(calls.updateDoc.length, 1);
+    assert.equal(calls.updateDoc[0].ref.path, 'splits/spl_1');
+    assert.deepEqual(calls.updateDoc[0].data.settledParticipantIds, ['p2', 'p3']);
+    assert.equal(calls.updateDoc[0].data.status, 'settled');
+    assert.ok(calls.updateDoc[0].data.updatedAt);
+
+    // Explicit settledParticipantIds preserved
+    getDocResults.set('splits/spl_explicit', {
+      ownerUid: 'u1',
+      title: 'Explicit',
+      currency: 'C$',
+      status: 'open',
+      settledParticipantIds: ['p1', 'p2', 'p2'],
+      participants: [
+        { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+        { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+      ],
+      items: [],
+      paidById: 'p1',
+      totalCents: 0,
+      groupId: '',
+    });
+    const explicit = await getReceiptSplit('spl_explicit');
+    assert.deepEqual(explicit.settledParticipantIds, ['p2']);
+
+    // Legacy settled split without settledParticipantIds backfills all non-payers
+    getDocResults.set('splits/spl_legacy', {
+      ownerUid: 'u1',
+      title: 'Legacy',
+      currency: 'C$',
+      status: 'settled',
+      participants: [
+        { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+        { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+      ],
+      items: [],
+      paidById: 'p1',
+      totalCents: 0,
+      groupId: '',
+    });
+    const legacy = await getReceiptSplit('spl_legacy');
+    assert.deepEqual(legacy.settledParticipantIds, ['p2', 'p3']);
+  });
 });
+

@@ -159,6 +159,7 @@ export interface ReceiptSplit {
   title: string;
   currency: CurrencySymbol;
   status: 'open' | 'settled';
+  settledParticipantIds?: string[];
   participants: SplitParticipant[];
   items: ReceiptItem[];
   taxCents: number;

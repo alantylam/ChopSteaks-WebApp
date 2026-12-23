@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  Circle,
   Edit3,
   Loader2,
   Plus,
@@ -37,6 +38,7 @@ import {
   computeExactAllocation,
   computePercentAllocation,
   computeSplitBreakdown,
+  computeSplitSettlementSummary,
   deriveQuickExpenseEditState,
   formatCents,
   formatSplitShareText,
@@ -48,7 +50,9 @@ import {
   parseCurrencyToCents,
   parseTipPercentInput,
   resolveGroupMemberPayerId,
+  sanitizeSettledParticipantIds,
   splitEvenly,
+  toggleParticipantSettlement,
 } from '../lib/math';
 import { scanReceiptImage } from '../lib/receiptScanner';
 import {
@@ -57,6 +61,7 @@ import {
   deleteReceiptSplit,
   saveReceiptSplit,
   updateGroupExpense,
+  updateSplitSettlement,
 } from '../lib/firestoreService';
 import { AvatarBadge } from './AvatarBadge';
 import { APPLE_SPRING, AppleModal } from './MotionPrimitives';
@@ -69,6 +74,7 @@ interface QuickSplitScreenProps {
   autoScan?: boolean;
   preselectedGroupId?: string;
   initialEntryMode?: 'itemized' | 'quick';
+  initialViewMode?: 'view' | 'edit';
   onBack: () => void;
   onSaved: (splitId: string, postedGroupId?: string) => void;
   onDeleted?: (deletedTitle: string, groupId?: string) => void;
@@ -83,6 +89,7 @@ export function QuickSplitScreen({
   autoScan,
   preselectedGroupId,
   initialEntryMode,
+  initialViewMode,
   onBack,
   onSaved,
   onDeleted,
@@ -92,6 +99,9 @@ export function QuickSplitScreen({
   const isEditing = Boolean(existingSplit || editingGroupExpense);
   const canDelete = Boolean(
     editingGroupExpense || (existingSplit && existingSplit.ownerUid === profile.uid),
+  );
+  const [viewMode, setViewMode] = useState<'view' | 'edit'>(
+    () => initialViewMode ?? (existingSplit && !editingGroupExpense ? 'view' : 'edit'),
   );
 
   // Initialize from existing split, preselected group, or user defaults
@@ -111,7 +121,13 @@ export function QuickSplitScreen({
   const [currency, setCurrency] = useState<CurrencySymbol>(
     existingSplit?.currency || initialGroup?.currency || profile.defaultCurrency || '$',
   );
-  const [status] = useState<'open' | 'settled'>(existingSplit?.status || 'open');
+  const [splitStatus, setSplitStatus] = useState<'open' | 'settled'>(
+    existingSplit?.status || 'open',
+  );
+  const [settledParticipantIds, setSettledParticipantIds] = useState<string[]>(
+    () => existingSplit?.settledParticipantIds || [],
+  );
+  const [updatingSettlementId, setUpdatingSettlementId] = useState<string | null>(null);
 
   const [participants, setParticipants] = useState<SplitParticipant[]>(() => {
     if (existingSplit && existingSplit.participants.length > 0) {
@@ -285,6 +301,13 @@ export function QuickSplitScreen({
     return parseCurrencyToCents(manualTipInput);
   }, [tipPercent, itemsSubtotalCents, manualTipInput]);
 
+  useEffect(() => {
+    if (viewMode === 'view' && existingSplit) {
+      setSplitStatus(existingSplit.status);
+      setSettledParticipantIds(existingSplit.settledParticipantIds || []);
+    }
+  }, [viewMode, existingSplit?.id, existingSplit?.status, existingSplit?.settledParticipantIds]);
+
   const calc = useMemo(
     () =>
       computeSplitBreakdown({
@@ -296,6 +319,18 @@ export function QuickSplitScreen({
         paidById,
       }),
     [participants, items, taxCents, tipCents, feesCents, paidById],
+  );
+
+  const settlementSummary = useMemo(
+    () =>
+      computeSplitSettlementSummary({
+        participants,
+        paidById,
+        status: splitStatus,
+        settledParticipantIds,
+        calc,
+      }),
+    [participants, paidById, splitStatus, settledParticipantIds, calc],
   );
 
   const personTotalsMap = useMemo(() => {
@@ -579,6 +614,103 @@ export function QuickSplitScreen({
     }
   };
 
+  // Reset edit draft back to persisted existingSplit when cancelling from Edit to View
+  const resetDraftToExistingSplit = () => {
+    if (!existingSplit) return;
+    setTitle(existingSplit.title || '');
+    setCurrency(existingSplit.currency || profile.defaultCurrency || '$');
+    setSplitStatus(existingSplit.status);
+    setSettledParticipantIds(existingSplit.settledParticipantIds || []);
+    setParticipants(existingSplit.participants);
+    setItems(existingSplit.items);
+    setTaxInput(centsToInputString(existingSplit.taxCents));
+    setFeesInput(existingSplit.feesCents ? centsToInputString(existingSplit.feesCents) : '');
+    setTipPercent(existingSplit.tipPercent);
+    if (
+      existingSplit.tipPercent >= 0 &&
+      !(SPLIT_TIP_PRESETS as readonly number[]).includes(existingSplit.tipPercent)
+    ) {
+      setCustomTipInput(formatTipPercent(existingSplit.tipPercent));
+    } else {
+      setCustomTipInput('');
+    }
+    setManualTipInput(
+      existingSplit.tipPercent === -1 ? centsToInputString(existingSplit.tipCents) : '',
+    );
+    setPaidById(existingSplit.paidById);
+    setSelectedGroupId(existingSplit.groupId || '');
+    setEditingItemId(null);
+    setAddingPerson(false);
+    setNewPersonName('');
+    setSaveError(null);
+  };
+
+  // Toggle individual participant settlement (standalone Quick Splits only)
+  const handleTogglePersonSettled = async (participantId: string) => {
+    if (!existingSplit || selectedGroupId || updatingSettlementId) return;
+    const participant = participants.find((p) => p.id === participantId);
+    if (!participant || participantId === paidById) return;
+
+    const prevIds = settledParticipantIds;
+    const prevStatus = splitStatus;
+    const { settledParticipantIds: nextIds, status: nextStatus } = toggleParticipantSettlement({
+      participantId,
+      currentSettledIds: settlementSummary.settledIds,
+      owingIds: settlementSummary.owingIds,
+      paidById,
+    });
+    const markedSettled = nextIds.includes(participantId);
+
+    setSettledParticipantIds(nextIds);
+    setSplitStatus(nextStatus);
+    setUpdatingSettlementId(participantId);
+    try {
+      await updateSplitSettlement(existingSplit.id, nextIds, nextStatus);
+      if (nextStatus === 'settled' && prevStatus === 'open') {
+        onToast('All participants settled!');
+      } else {
+        onToast(
+          markedSettled
+            ? `Marked ${participant.name} as settled.`
+            : `Marked ${participant.name} as unpaid.`,
+        );
+      }
+    } catch (err) {
+      setSettledParticipantIds(prevIds);
+      setSplitStatus(prevStatus);
+      onToast(err instanceof Error ? err.message : 'Could not update settlement status.');
+    } finally {
+      setUpdatingSettlementId(null);
+    }
+  };
+
+  const handleToggleAllSettled = async () => {
+    if (!existingSplit || selectedGroupId || updatingSettlementId) return;
+    const prevIds = settledParticipantIds;
+    const prevStatus = splitStatus;
+    const nextAllSettled = !settlementSummary.allSettled;
+    const nextIds = nextAllSettled ? settlementSummary.owingIds : [];
+    const nextStatus: 'open' | 'settled' = nextAllSettled ? 'settled' : 'open';
+
+    setSettledParticipantIds(nextIds);
+    setSplitStatus(nextStatus);
+    setUpdatingSettlementId('all');
+    try {
+      await updateSplitSettlement(existingSplit.id, nextIds, nextStatus);
+      onToast(
+        nextAllSettled
+          ? `Marked "${title.trim() || existingSplit.title}" as settled.`
+          : `Reopened "${title.trim() || existingSplit.title}".`,
+      );
+    } catch (err) {
+      setSettledParticipantIds(prevIds);
+      setSplitStatus(prevStatus);
+      onToast(err instanceof Error ? err.message : 'Could not update settlement status.');
+    } finally {
+      setUpdatingSettlementId(null);
+    }
+  };
+
   // Save Split (and optionally log itemized breakdown to Group Ledger on new bills)
   const handleSave = async () => {
     setSaveError(null);
@@ -597,12 +729,29 @@ export function QuickSplitScreen({
     setSaving(true);
     try {
       const safeTitle = title.trim() || 'Quick Split';
+      const cleanedSettledIds = sanitizeSettledParticipantIds(
+        settledParticipantIds,
+        participants,
+        paidById,
+      );
+      const cleanedSettledSet = new Set(cleanedSettledIds);
+      const owingIds = calc.perPerson
+        .filter((r) => !r.isPayer && r.totalCents > 0)
+        .map((r) => r.participant.id);
+      const nextStatus: 'open' | 'settled' =
+        !selectedGroupId && owingIds.length > 0
+          ? owingIds.every((id) => cleanedSettledSet.has(id))
+            ? 'settled'
+            : 'open'
+          : splitStatus;
+
       const splitId = await saveReceiptSplit({
         uid: existingSplit?.ownerUid || profile.uid,
         existingSplitId: existingSplit?.id,
         title: safeTitle,
         currency,
-        status,
+        status: nextStatus,
+        settledParticipantIds: cleanedSettledIds,
         participants,
         items,
         taxCents,
@@ -824,6 +973,408 @@ export function QuickSplitScreen({
     ? getAvatarColor(activeParticipantObj.colorIndex)
     : null;
 
+  const isGroupLinkedSplit = Boolean(selectedGroupId);
+  const payerName =
+    participants.find((p) => p.id === paidById)?.name || participants[0]?.name || 'Someone';
+  const progressPercent =
+    settlementSummary.owingCount > 0
+      ? Math.round((settlementSummary.settledCount / settlementSummary.owingCount) * 100)
+      : settlementSummary.allSettled
+        ? 100
+        : 0;
+
+  if (viewMode === 'view' && existingSplit) {
+    return (
+      <div className="space-y-5 pb-28 md:pb-14">
+        {/* View Mode Header */}
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Go back"
+              className="w-10 h-10 rounded-full cupertino-card inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                {title.trim() || 'Receipt Split'}
+              </h1>
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
+                {isGroupLinkedSplit
+                  ? `Group Split${selectedGroup ? ` · ${selectedGroup.name}` : ''} · ${items.length} item${items.length === 1 ? '' : 's'}`
+                  : `Quick Split · ${items.length} item${items.length === 1 ? '' : 's'} · Paid by ${payerName}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => setViewMode('edit')}
+              aria-label="Edit split"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 transition-colors cursor-pointer shrink-0 min-h-[40px]"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              Edit
+            </motion.button>
+
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(true)}
+                disabled={saving || deleting}
+                aria-label="Delete receipt split"
+                title="Delete Split"
+                className="w-10 h-10 rounded-full cupertino-card inline-flex items-center justify-center text-[#78716C] dark:text-[#A8A29E] hover:text-[#D96B52] dark:hover:text-[#F09A84] hover:border-[#D96B52]/30 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={handleShareBreakdown}
+              disabled={items.length === 0}
+              aria-label="Share split breakdown"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full cupertino-card text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 disabled:opacity-50 transition-colors cursor-pointer shrink-0 min-h-[40px]"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Share</span>
+            </motion.button>
+          </div>
+        </header>
+
+        {/* Settlement Summary Card (standalone Quick Splits only) */}
+        {!isGroupLinkedSplit && (
+          <section className="cupertino-card rounded-[26px] p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      settlementSummary.allSettled
+                        ? 'bg-[#E9F1EC] dark:bg-emerald-950/70 text-[#2D7A5E] dark:text-emerald-300'
+                        : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                    }`}
+                  >
+                    {settlementSummary.allSettled ? 'Settled' : 'Pending'}
+                  </span>
+                  <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E] font-money">
+                    {settlementSummary.owingCount === 0
+                      ? 'No balances to settle'
+                      : settlementSummary.allSettled
+                        ? 'Everyone settled'
+                        : `${settlementSummary.settledCount} of ${settlementSummary.owingCount} settled`}
+                  </span>
+                </div>
+                {settlementSummary.remainingCents > 0 && (
+                  <p className="text-xs font-medium text-[#57534E] dark:text-[#D6D3CD] font-money">
+                    Remaining: {formatCents(settlementSummary.remainingCents, currency)}
+                  </p>
+                )}
+              </div>
+
+              <div className="text-right shrink-0">
+                <span className="block text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
+                  Receipt Total
+                </span>
+                <span className="font-money text-2xl font-bold text-[#1C1917] dark:text-[#FAF9F6]">
+                  {formatCents(calc.grandTotalCents, currency)}
+                </span>
+              </div>
+            </div>
+
+            {settlementSummary.owingCount > 0 && (
+              <>
+                <div className="h-2 rounded-full bg-[#EFECE6] dark:bg-[#2A2723] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#2D7A5E] dark:bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={Boolean(updatingSettlementId)}
+                    onClick={handleToggleAllSettled}
+                    className="text-xs font-semibold text-[#B8543B] dark:text-[#F09A84] hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {updatingSettlementId === 'all'
+                      ? 'Updating...'
+                      : settlementSummary.allSettled
+                        ? 'Reopen split'
+                        : 'Mark all settled'}
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {/* Per-Person Settlement / Breakdown Card */}
+        <section className="cupertino-card rounded-[26px] p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#1C1917]/[0.06] dark:border-white/[0.07]">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                Per-Person Settlement
+              </h2>
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
+                {isGroupLinkedSplit
+                  ? 'Settlement for group splits is managed in the group ledger.'
+                  : 'Tap each person once they have paid their share.'}
+              </p>
+            </div>
+            {isGroupLinkedSplit && (
+              <div className="text-right shrink-0">
+                <span className="block text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
+                  Receipt Total
+                </span>
+                <span className="font-money text-lg font-bold text-[#1C1917] dark:text-[#FAF9F6]">
+                  {formatCents(calc.grandTotalCents, currency)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {calc.perPerson.map((row) => {
+              const isPersonSettled = settlementSummary.settledSet.has(row.participant.id);
+              const isUpdatingThis = updatingSettlementId === row.participant.id;
+              return (
+                <div
+                  key={row.participant.id}
+                  className="flex items-center justify-between gap-3 py-1"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AvatarBadge
+                      name={row.participant.name}
+                      colorIndex={row.participant.colorIndex}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                          {row.participant.name}
+                        </span>
+                        {row.isPayer && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#E9F1EC] dark:bg-emerald-950/70 text-[#2D7A5E] dark:text-emerald-300 text-[10px] font-bold">
+                            Paid
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-money">
+                        {row.itemCount} item{row.itemCount === 1 ? '' : 's'} · tax{' '}
+                        {formatCents(row.taxCents, currency)} · tip{' '}
+                        {formatCents(row.tipCents, currency)}
+                        {calc.feesCents > 0 ? ` · fees ${formatCents(row.feesCents, currency)}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="font-money text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                      {formatCents(row.totalCents, currency)}
+                    </span>
+
+                    {!isGroupLinkedSplit && !row.isPayer && (
+                      row.totalCents === 0 ? (
+                        <span className="px-2.5 py-1 rounded-full bg-[#F1EFEA] dark:bg-[#2A2723] text-[#78716C] dark:text-[#A8A29E] text-[11px] font-semibold">
+                          No balance
+                        </span>
+                      ) : (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          disabled={Boolean(updatingSettlementId)}
+                          aria-pressed={isPersonSettled}
+                          aria-label={`Mark ${row.participant.name} as ${isPersonSettled ? 'unpaid' : 'settled'}`}
+                          onClick={() => handleTogglePersonSettled(row.participant.id)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-60 min-h-[34px] ${
+                            isPersonSettled
+                              ? 'bg-[#E9F1EC] dark:bg-emerald-950/60 border-[#2D7A5E]/30 dark:border-emerald-700 text-[#2D7A5E] dark:text-emerald-300 hover:bg-[#DCEAE2] dark:hover:bg-emerald-950/80'
+                              : 'bg-[#FAF9F6] dark:bg-[#141311] border-[#1C1917]/15 dark:border-white/15 text-[#57534E] dark:text-[#D6D3CD] hover:border-[#D96B52]/40 hover:text-[#B8543B] dark:hover:text-[#F09A84]'
+                          }`}
+                        >
+                          {isUpdatingThis ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isPersonSettled ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isPersonSettled ? 'Settled' : 'Mark Paid'}</span>
+                        </motion.button>
+                      )
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Read-Only Receipt Items & Totals Card */}
+        <section className="cupertino-card rounded-[24px] p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+              Receipt Items ({items.length})
+            </h2>
+            <span className="font-money text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
+              Subtotal {formatCents(calc.itemsSubtotalCents, currency)}
+            </span>
+          </div>
+
+          {items.length === 0 ? (
+            <p className="text-sm text-[#78716C] dark:text-[#A8A29E]">
+              No items recorded on this split.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {items.map((item) => {
+                const lineTotalCents = item.unitPriceCents * Math.max(1, item.quantity);
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-[#1C1917]/[0.07] dark:border-white/[0.07] bg-[#FAF9F6] dark:bg-[#141311]/70 px-3.5 py-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-sm text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                            {item.name}
+                          </span>
+                          {item.quantity > 1 && (
+                            <span className="font-money text-xs text-[#78716C] dark:text-[#A8A29E] shrink-0">
+                              ×{item.quantity} ({formatCents(item.unitPriceCents, currency)})
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          {item.claimedBy.length === 0 ? (
+                            <span className="text-[11px] font-medium text-[#A67128] dark:text-amber-300">
+                              Unassigned
+                            </span>
+                          ) : (
+                            item.claimedBy.map((pid) => {
+                              const person = participants.find((p) => p.id === pid);
+                              if (!person) return null;
+                              const tok = getAvatarColor(person.colorIndex);
+                              return (
+                                <span
+                                  key={pid}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${tok.chipBg} ${tok.chipText}`}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${tok.dot}`} />
+                                  {person.name}
+                                </span>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                      <span className="font-money text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4] shrink-0">
+                        {formatCents(lineTotalCents, currency)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Totals Summary */}
+          <div className="pt-3 border-t border-[#1C1917]/[0.06] dark:border-white/[0.07] space-y-1.5 text-xs font-money">
+            <div className="flex justify-between text-[#78716C] dark:text-[#A8A29E]">
+              <span>Subtotal</span>
+              <span>{formatCents(calc.itemsSubtotalCents, currency)}</span>
+            </div>
+            <div className="flex justify-between text-[#78716C] dark:text-[#A8A29E]">
+              <span>Tax</span>
+              <span>{formatCents(calc.taxCents, currency)}</span>
+            </div>
+            {calc.feesCents > 0 && (
+              <div className="flex justify-between text-[#78716C] dark:text-[#A8A29E]">
+                <span>Fees</span>
+                <span>{formatCents(calc.feesCents, currency)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-[#78716C] dark:text-[#A8A29E]">
+              <span>Tip{tipPercent >= 0 ? ` (${formatTipPercent(tipPercent)}%)` : ''}</span>
+              <span>{formatCents(calc.tipCents, currency)}</span>
+            </div>
+            <div className="flex justify-between pt-2 border-t border-[#1C1917]/[0.06] dark:border-white/[0.07] text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+              <span>Total</span>
+              <span>{formatCents(calc.grandTotalCents, currency)}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom Action Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={handleShareBreakdown}
+            disabled={items.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-[#1C1917] dark:text-[#F5F5F4] text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer min-h-[48px]"
+          >
+            <Share2 className="w-4 h-4" />
+            Share Breakdown
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setViewMode('edit')}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm transition-colors cursor-pointer min-h-[48px]"
+          >
+            <Edit3 className="w-4 h-4" />
+            Edit Split
+          </motion.button>
+        </div>
+
+        {/* Delete Split Confirmation Modal */}
+        <AppleModal
+          open={confirmDeleteOpen}
+          onClose={() => {
+            if (!deleting) setConfirmDeleteOpen(false);
+          }}
+          maxWidthClass="sm:max-w-sm"
+        >
+          <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+            Delete &ldquo;{deleteTargetTitle}&rdquo;?
+          </h2>
+          <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
+            This permanently removes this receipt split from your history.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 mt-6">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#D96B52] hover:bg-[#C65A42] text-white text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{deleting ? 'Deleting...' : 'Delete'}</span>
+            </button>
+          </div>
+        </AppleModal>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5 pb-28 md:pb-14">
       {/* Header */}
@@ -831,7 +1382,14 @@ export function QuickSplitScreen({
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => {
+              if (existingSplit && !editingGroupExpense) {
+                resetDraftToExistingSplit();
+                setViewMode('view');
+              } else {
+                onBack();
+              }
+            }}
             aria-label="Go back"
             className="w-10 h-10 rounded-full cupertino-card inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:border-[#1C1917]/20 dark:hover:border-white/20 transition-colors cursor-pointer shrink-0"
           >
