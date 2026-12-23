@@ -182,5 +182,40 @@ describe('HomeScreen Recent Splits badges', () => {
     assert.match(html, /1 open/);
     assert.match(html, /C\$12\.00/);
   });
+
+  it('shows Group · <Group Name> badge and group-detail action when matching group exists', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_g_linked', title: 'Bistro Dinner', groupId: 'g1', status: 'open' })],
+      {
+        groups: [
+          {
+            id: 'g1',
+            name: 'Ski Trip',
+            category: 'Trip',
+            currency: 'C$',
+            ownerUid: 'u1',
+            memberUids: ['u1'],
+            members: [{ id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 }],
+            inviteCode: 'SKI123',
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+        ],
+      },
+    );
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group · Ski Trip<\/span>/);
+    assert.match(html, /data-split-action="group-detail"/);
+  });
+
+  it('falls back to quick-split action when matching group is not present', () => {
+    const html = renderHome(
+      [makeSplit({ id: 'spl_g_orphan', title: 'Old Trip Dinner', groupId: 'g_missing', status: 'open' })],
+      { groups: [] },
+    );
+
+    assert.match(html, /data-split-kind="group"[^>]*>Group<\/span>/);
+    assert.match(html, /data-split-action="quick-split"/);
+  });
 });
 

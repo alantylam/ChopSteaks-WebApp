@@ -34,6 +34,7 @@ interface HomeScreenProps {
   groupSplitStatuses?: Readonly<Record<string, 'open' | 'settled'>>;
   loading: boolean;
   onOpenQuickSplit: (opts?: { splitId?: string; autoScan?: boolean }) => void;
+  onOpenGroupSplit?: (split: ReceiptSplit) => void;
   onOpenGroups: () => void;
   onOpenGroupDetail: (groupId: string) => void;
   onOpenCreateGroup: () => void;
@@ -49,12 +50,14 @@ export function HomeScreen({
   groupSplitStatuses,
   loading,
   onOpenQuickSplit,
+  onOpenGroupSplit,
   onOpenGroups,
   onOpenGroupDetail,
   onOpenCreateGroup,
   onToggleSplitStatus,
   onDeleteSplit,
 }: HomeScreenProps) {
+  const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
   const getEffectiveStatus = (split: ReceiptSplit): 'open' | 'settled' =>
     split.groupId?.trim() && groupSplitStatuses?.[split.id]
       ? groupSplitStatuses[split.id]
@@ -234,6 +237,17 @@ export function HomeScreen({
             {splits.map((split, index) => {
               const isSettled = getEffectiveStatus(split) === 'settled';
               const isGroupSplit = Boolean(split.groupId?.trim());
+              const linkedGroupName = isGroupSplit
+                ? groupNameById.get(split.groupId.trim()) || ''
+                : '';
+              const opensGroupDetail = isGroupSplit && Boolean(linkedGroupName);
+              const handleOpenSplit = () => {
+                if (opensGroupDetail && onOpenGroupSplit) {
+                  onOpenGroupSplit(split);
+                } else {
+                  onOpenQuickSplit({ splitId: split.id });
+                }
+              };
               const settlementProgressLabel = (() => {
                 if (isGroupSplit || isSettled) return '';
                 const splitCalc = computeSplitBreakdown({
@@ -267,13 +281,14 @@ export function HomeScreen({
                     ease: APPLE_EASE,
                   }}
                   whileHover={{ y: -1.5 }}
-                  onClick={() => onOpenQuickSplit({ splitId: split.id })}
+                  data-split-action={opensGroupDetail ? 'group-detail' : 'quick-split'}
+                  onClick={handleOpenSplit}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onOpenQuickSplit({ splitId: split.id });
+                      handleOpenSplit();
                     }
                   }}
                   className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] px-4 py-3.5 sm:px-5 sm:py-4 transition-colors cursor-pointer"
@@ -298,13 +313,17 @@ export function HomeScreen({
                           </h3>
                           <span
                             data-split-kind={isGroupSplit ? 'group' : 'quick'}
-                            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${
+                            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide max-w-[150px] truncate ${
                               isGroupSplit
                                 ? 'bg-[#EEF2F6] dark:bg-sky-950/50 text-[#3B5978] dark:text-sky-300 border border-[#3B5978]/15 dark:border-sky-400/20'
                                 : 'bg-[#F5F3EE] dark:bg-white/[0.07] text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.08] dark:border-white/[0.08]'
                             }`}
                           >
-                            {isGroupSplit ? 'Group' : 'Quick'}
+                            {isGroupSplit
+                              ? linkedGroupName
+                                ? `Group · ${linkedGroupName}`
+                                : 'Group'
+                              : 'Quick'}
                           </span>
                         </div>
                         <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
