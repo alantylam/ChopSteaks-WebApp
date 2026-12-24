@@ -341,6 +341,8 @@ describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
     );
 
     assert.match(html, /data-hero-balance-bar="sculpted-capsule"/);
+    assert.match(html, /data-flip-board="solari"/);
+    assert.match(html, /data-tone="positive"/);
     assert.match(html, /Net Balance/);
     assert.match(html, /\+C\$20\.00/);
     assert.match(html, /data-hero-net-badge="true"[^>]*>Owed to you</);
@@ -383,6 +385,8 @@ describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
       },
     });
 
+    assert.match(html, /data-flip-board="solari"/);
+    assert.match(html, /data-tone="negative"/);
     assert.match(html, /−C\$60\.00/);
     assert.match(html, /data-hero-net-badge="true"[^>]*>You owe</);
     assert.match(html, /0% coming in/);
@@ -439,7 +443,10 @@ describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
       },
     );
 
-    assert.match(html, /data-hero-net-amount="true"[^>]*>C\$0\.00</);
+    assert.match(
+      html,
+      /data-hero-net-amount="true"[^>]*data-flip-board="solari"[^>]*data-tone="zero"[^>]*><span class="sr-only">C\$0\.00<\/span>/,
+    );
     assert.match(html, /data-hero-net-badge="true"[^>]*>Even balance</);
     assert.match(html, /50% coming in/);
     assert.match(html, /50% going out/);
