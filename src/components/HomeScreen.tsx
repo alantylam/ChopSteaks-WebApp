@@ -759,20 +759,30 @@ export function HomeScreen({
                               </div>
                             </div>
 
-                            <div className="text-right shrink-0">
-                              <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
-                                {formatCents(split.totalCents, split.currency)}
+                            <div className="flex items-start gap-2 shrink-0">
+                              <div className="text-right">
+                                <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                                  {formatCents(split.totalCents, split.currency)}
+                                </div>
+                                <span
+                                  data-status-readonly="true"
+                                  title="Group expense status is managed inside the group"
+                                  className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                    isSettled
+                                      ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]'
+                                      : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                                  }`}
+                                >
+                                  {isSettled ? 'Settled' : 'Pending'}
+                                </span>
                               </div>
+
                               <span
-                                data-status-readonly="true"
-                                title="Group expense status is managed inside the group"
-                                className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  isSettled
-                                    ? 'bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]'
-                                    : 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
-                                }`}
+                                aria-hidden="true"
+                                data-split-trailing="group-chevron"
+                                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#A8A29E] group-hover:text-[#3B5978] dark:group-hover:text-sky-300 transition-colors shrink-0"
                               >
-                                {isSettled ? 'Settled' : 'Pending'}
+                                <ChevronRight className="w-4 h-4" />
                               </span>
                             </div>
                           </div>
@@ -825,10 +835,10 @@ export function HomeScreen({
                               handleOpenSplit();
                             }
                           }}
-                          className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] px-4 py-3.5 sm:px-5 sm:py-4 transition-colors cursor-pointer"
+                          className="group cupertino-card hover:border-[#1C1917]/15 dark:hover:border-white/15 rounded-[22px] p-4 sm:p-5 transition-colors cursor-pointer"
                         >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
                               <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[#E9F1EC] dark:bg-emerald-950/50 text-[#2D7A5E] dark:text-emerald-300">
                                 <Check className="w-[18px] h-[18px]" />
                               </span>
@@ -852,7 +862,7 @@ export function HomeScreen({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-start gap-2 shrink-0">
                               <div className="text-right">
                                 <div className="font-money text-[15px] font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                                   {formatCents(split.totalCents, split.currency)}
