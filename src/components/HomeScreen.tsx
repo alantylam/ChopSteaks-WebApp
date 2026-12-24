@@ -40,7 +40,7 @@ import {
   APPLE_SPRING,
   TiltHeroCard,
 } from './MotionPrimitives';
-import { SplitFlapBalance } from './SplitFlapBalance';
+import { EditorialBalance } from './EditorialBalance';
 
 type HomeSplitFilter = 'open' | 'all' | 'settled';
 
@@ -311,9 +311,10 @@ export function HomeScreen({
                   </span>
                 </div>
 
-                <SplitFlapBalance
+                <EditorialBalance
                   value={signedNetLabel}
                   tone={isPositive ? 'positive' : isNegative ? 'negative' : 'zero'}
+                  currencyCode={profile.defaultCurrency}
                 />
               </div>
 
