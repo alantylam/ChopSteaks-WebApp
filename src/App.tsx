@@ -143,26 +143,24 @@ function ChopSteaksApp() {
     };
   }, [authReady, user, uid]);
 
-  // Subscribe to expenses for groups referenced by the user's group-linked splits
-  const referencedGroupIdsKey = useMemo(() => {
-    const memberGroupIds = new Set(groups.map((g) => g.id));
-    const ids = new Set<string>();
-    for (const s of splits) {
-      const gid = s.groupId?.trim();
-      if (gid && memberGroupIds.has(gid)) {
-        ids.add(gid);
-      }
-    }
-    return Array.from(ids).sort().join(',');
-  }, [splits, groups]);
+  // Subscribe to expenses for all active member groups so Home shows live group balances
+  const allGroupIdsKey = useMemo(
+    () =>
+      groups
+        .map((g) => g.id)
+        .filter(Boolean)
+        .sort()
+        .join(','),
+    [groups],
+  );
 
   useEffect(() => {
-    if (!uid || !referencedGroupIdsKey) {
+    if (!uid || !allGroupIdsKey) {
       setGroupExpensesByGroupId({});
       return;
     }
 
-    const groupIds = referencedGroupIdsKey.split(',');
+    const groupIds = allGroupIdsKey.split(',');
     const validSet = new Set(groupIds);
     setGroupExpensesByGroupId((prev) => {
       let changed = false;
@@ -186,7 +184,7 @@ function ChopSteaksApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [uid, referencedGroupIdsKey]);
+  }, [uid, allGroupIdsKey]);
 
   const groupSplitStatuses = useMemo(
     () => computeLinkedSplitStatuses(splits, groups, groupExpensesByGroupId),
@@ -586,6 +584,7 @@ function ChopSteaksApp() {
                   profile={profile}
                   splits={splits}
                   groups={groups}
+                  groupExpensesByGroupId={groupExpensesByGroupId}
                   groupSplitStatuses={groupSplitStatuses}
                   loading={dataLoading}
                   onOpenQuickSplit={(opts) => {

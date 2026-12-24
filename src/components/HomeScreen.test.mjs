@@ -247,7 +247,7 @@ describe('HomeScreen splits action cards', () => {
     assert.doesNotMatch(html, /aria-label="Delete Cabin Groceries"/);
   });
 
-  it('overrides group-linked split status and hero summary using groupSplitStatuses', () => {
+  it('overrides group-linked split status using groupSplitStatuses', () => {
     const html = renderHome(
       [
         makeSplit({
@@ -265,7 +265,7 @@ describe('HomeScreen splits action cards', () => {
     assert.match(html, /<span[^>]*data-status-readonly="true"[^>]*>Settled<\/span>/);
     assert.match(html, /0 open/);
     assert.match(html, /C\$0\.00/);
-    assert.match(html, /1 settled/);
+    assert.match(html, /All Settled Up/);
   });
 
   it('ignores groupSplitStatuses for standalone quick splits', () => {
@@ -288,3 +288,169 @@ describe('HomeScreen splits action cards', () => {
     assert.match(html, /C\$12\.00/);
   });
 });
+
+describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
+  it('renders positive net balance, Owed to you badge, glass capsule bar, and directional tiles', () => {
+    const html = renderHome(
+      [
+        makeSplit({
+          id: 'spl_pos',
+          title: 'Steakhouse',
+          paidById: 'p1',
+          participants: [
+            { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+            { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+          ],
+          items: [
+            { id: 'i1', name: 'Steak', quantity: 1, unitPriceCents: 6000, claimedBy: ['p1', 'p2'] },
+          ],
+          taxCents: 0,
+          tipCents: 0,
+          totalCents: 6000,
+        }),
+      ],
+      {
+        groups: [
+          makeGroup({
+            id: 'g1',
+            name: 'Ski Trip',
+            members: [
+              { id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 },
+              { id: 'm2', name: 'Jordan', uid: 'u2', colorIndex: 1 },
+            ],
+          }),
+        ],
+        groupExpensesByGroupId: {
+          g1: [
+            {
+              id: 'e1',
+              groupId: 'g1',
+              description: 'Gas',
+              amountCents: 2000,
+              paidByMemberId: 'm2',
+              isSettlement: false,
+              splitMode: 'equal',
+              shares: { m1: 1000, m2: 1000 },
+              createdByUid: 'u2',
+              linkedSplitId: '',
+              createdAtMs: 1,
+            },
+          ],
+        },
+      },
+    );
+
+    assert.match(html, /data-hero-balance-bar="sculpted-capsule"/);
+    assert.match(html, /Net Balance/);
+    assert.match(html, /\+C\$20\.00/);
+    assert.match(html, /data-hero-net-badge="true"[^>]*>Owed to you</);
+    assert.match(html, /75% coming in/);
+    assert.match(html, /25% going out/);
+    assert.match(html, /data-balance-tile="owed"/);
+    assert.match(html, /data-balance-tile="owe"/);
+    assert.match(html, /C\$30\.00/);
+    assert.match(html, /C\$10\.00/);
+  });
+
+  it('renders negative net balance and You owe badge when group balance is negative', () => {
+    const html = renderHome([], {
+      groups: [
+        makeGroup({
+          id: 'g1',
+          name: 'Roommates',
+          members: [
+            { id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 },
+            { id: 'm2', name: 'Jordan', uid: 'u2', colorIndex: 1 },
+          ],
+        }),
+      ],
+      groupExpensesByGroupId: {
+        g1: [
+          {
+            id: 'e1',
+            groupId: 'g1',
+            description: 'Rent',
+            amountCents: 12000,
+            paidByMemberId: 'm2',
+            isSettlement: false,
+            splitMode: 'equal',
+            shares: { m1: 6000, m2: 6000 },
+            createdByUid: 'u2',
+            linkedSplitId: '',
+            createdAtMs: 1,
+          },
+        ],
+      },
+    });
+
+    assert.match(html, /−C\$60\.00/);
+    assert.match(html, /data-hero-net-badge="true"[^>]*>You owe</);
+    assert.match(html, /0% coming in/);
+    assert.match(html, /100% going out/);
+  });
+
+  it('renders Even balance when owed and owing amounts cancel out', () => {
+    const html = renderHome(
+      [
+        makeSplit({
+          id: 'spl_even',
+          title: 'Brunch',
+          paidById: 'p1',
+          participants: [
+            { id: 'p1', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+            { id: 'p2', name: 'Maya', colorIndex: 1, linkedMemberId: '' },
+          ],
+          items: [
+            { id: 'i1', name: 'Food', quantity: 1, unitPriceCents: 4000, claimedBy: ['p1', 'p2'] },
+          ],
+          taxCents: 0,
+          tipCents: 0,
+          totalCents: 4000,
+        }),
+      ],
+      {
+        groups: [
+          makeGroup({
+            id: 'g1',
+            name: 'Apt 4B',
+            members: [
+              { id: 'm1', name: 'Alan', uid: 'u1', colorIndex: 0 },
+              { id: 'm2', name: 'Jordan', uid: 'u2', colorIndex: 1 },
+            ],
+          }),
+        ],
+        groupExpensesByGroupId: {
+          g1: [
+            {
+              id: 'e1',
+              groupId: 'g1',
+              description: 'WiFi',
+              amountCents: 4000,
+              paidByMemberId: 'm2',
+              isSettlement: false,
+              splitMode: 'equal',
+              shares: { m1: 2000, m2: 2000 },
+              createdByUid: 'u2',
+              linkedSplitId: '',
+              createdAtMs: 1,
+            },
+          ],
+        },
+      },
+    );
+
+    assert.match(html, /data-hero-net-amount="true"[^>]*>C\$0\.00</);
+    assert.match(html, /data-hero-net-badge="true"[^>]*>Even balance</);
+    assert.match(html, /50% coming in/);
+    assert.match(html, /50% going out/);
+  });
+
+  it('renders All Settled Up and All clear when there are no open balances', () => {
+    const html = renderHome([]);
+    assert.match(html, /All Settled Up/);
+    assert.match(html, /data-hero-net-badge="true"[^>]*>All clear</);
+    assert.match(html, /100% settled/);
+    assert.match(html, /C\$0\.00 pending/);
+  });
+});
+

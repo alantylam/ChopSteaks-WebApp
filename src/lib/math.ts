@@ -873,3 +873,157 @@ export function toggleParticipantSettlement(params: {
     owingIds.length > 0 && owingIds.every((id) => nextSet.has(id)) ? 'settled' : 'open';
   return { settledParticipantIds: nextList, status };
 }
+
+export interface HomeBalanceItem {
+  id: string;
+  label: string;
+  sublabel?: string;
+  amountCents: number;
+  kind: 'split' | 'group';
+  splitId?: string;
+  groupId?: string;
+}
+
+export interface HomeNetBalanceSummary {
+  owedToYouCents: number;
+  youOweCents: number;
+  netCents: number;
+  owedPercent: number;
+  owePercent: number;
+  owedItems: HomeBalanceItem[];
+  oweItems: HomeBalanceItem[];
+}
+
+/**
+ * Computes the signed net balance summary for the Home hero card across
+ * standalone open quick splits and active groups (avoiding double-counting
+ * group-linked receipt splits).
+ */
+export function computeHomeNetBalanceSummary(params: {
+  uid: string;
+  splits: ReadonlyArray<ReceiptSplit>;
+  groups: ReadonlyArray<ExpenseGroup>;
+  groupExpensesByGroupId?: Readonly<Record<string, ReadonlyArray<GroupExpense>>>;
+}): HomeNetBalanceSummary {
+  const { uid, splits, groups, groupExpensesByGroupId } = params;
+  let owedToYouCents = 0;
+  let youOweCents = 0;
+  const owedItems: HomeBalanceItem[] = [];
+  const oweItems: HomeBalanceItem[] = [];
+
+  for (const split of splits) {
+    if (split.groupId?.trim() || split.status !== 'open') continue;
+
+    const calc = computeSplitBreakdown({
+      participants: split.participants,
+      items: split.items,
+      taxCents: split.taxCents,
+      tipCents: split.tipCents,
+      feesCents: split.feesCents ?? 0,
+      paidById: split.paidById,
+    });
+    const summary = computeSplitSettlementSummary({
+      participants: split.participants,
+      paidById: split.paidById,
+      status: split.status,
+      settledParticipantIds: split.settledParticipantIds,
+      calc,
+    });
+    const meParticipant = split.participants.find((p) =>
+      isCurrentUserParticipant(p, uid),
+    );
+
+    if (!meParticipant || split.paidById === meParticipant.id) {
+      for (const row of calc.perPerson) {
+        if (
+          !row.isPayer &&
+          row.totalCents > 0 &&
+          !summary.settledSet.has(row.participant.id)
+        ) {
+          owedToYouCents += row.totalCents;
+          owedItems.push({
+            id: `${split.id}:${row.participant.id}`,
+            label: row.participant.name,
+            sublabel: split.title,
+            amountCents: row.totalCents,
+            kind: 'split',
+            splitId: split.id,
+          });
+        }
+      }
+    } else {
+      const meRow = calc.perPerson.find(
+        (r) => r.participant.id === meParticipant.id,
+      );
+      if (
+        meRow &&
+        meRow.totalCents > 0 &&
+        !summary.settledSet.has(meParticipant.id)
+      ) {
+        const payerName =
+          split.participants.find((p) => p.id === split.paidById)?.name || 'Payer';
+        youOweCents += meRow.totalCents;
+        oweItems.push({
+          id: `${split.id}:${meParticipant.id}`,
+          label: payerName,
+          sublabel: split.title,
+          amountCents: meRow.totalCents,
+          kind: 'split',
+          splitId: split.id,
+        });
+      }
+    }
+  }
+
+  for (const group of groups) {
+    const expenses = groupExpensesByGroupId?.[group.id] || [];
+    const myMember = group.members.find((m) => m.uid === uid);
+    if (!myMember) continue;
+
+    const { balances } = computeGroupBalances(
+      group.members,
+      expenses as GroupExpense[],
+    );
+    const myNet = balances.find((b) => b.member.id === myMember.id)?.netCents ?? 0;
+
+    if (myNet > 0) {
+      owedToYouCents += myNet;
+      owedItems.push({
+        id: `group:${group.id}`,
+        label: group.name,
+        amountCents: myNet,
+        kind: 'group',
+        groupId: group.id,
+      });
+    } else if (myNet < 0) {
+      const absAmount = Math.abs(myNet);
+      youOweCents += absAmount;
+      oweItems.push({
+        id: `group:${group.id}`,
+        label: group.name,
+        amountCents: absAmount,
+        kind: 'group',
+        groupId: group.id,
+      });
+    }
+  }
+
+  owedItems.sort((a, b) => b.amountCents - a.amountCents);
+  oweItems.sort((a, b) => b.amountCents - a.amountCents);
+
+  const netCents = owedToYouCents - youOweCents;
+  const total = owedToYouCents + youOweCents;
+  const owedPercent = total === 0 ? 100 : Math.round((owedToYouCents / total) * 100);
+  const owePercent = total === 0 ? 0 : 100 - owedPercent;
+
+  return {
+    owedToYouCents,
+    youOweCents,
+    netCents,
+    owedPercent,
+    owePercent,
+    owedItems,
+    oweItems,
+  };
+}
+

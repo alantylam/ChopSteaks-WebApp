@@ -9,6 +9,7 @@ import {
   computeExactAllocation,
   computeGroupBalances,
   computeGroupExpenseStatuses,
+  computeHomeNetBalanceSummary,
   computeLinkedSplitStatuses,
   computePercentAllocation,
   computeSplitBreakdown,
@@ -1034,3 +1035,263 @@ test('computeLinkedSplitStatuses maps linkedSplitId to derived status and omits 
     spl_open: 'open',
   });
 });
+
+test('computeHomeNetBalanceSummary combines quick splits and groups with partial settlements and avoids double counting', () => {
+  const uid = 'user_1234567890';
+  const selfId = `u_${uid.slice(0, 14)}`;
+
+  const splits = [
+    // Standalone open split paid by current user; Bob already paid, Cara still owes 1000
+    {
+      id: 'spl_owed',
+      ownerUid: uid,
+      title: 'Izakaya',
+      currency: 'C$',
+      status: 'open',
+      participants: [
+        { id: selfId, name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+        { id: 'p3', name: 'Cara', colorIndex: 2, linkedMemberId: '' },
+      ],
+      items: [
+        { id: 'i1', name: 'Shared', quantity: 1, unitPriceCents: 3000, claimedBy: [selfId, 'p2', 'p3'] },
+      ],
+      taxCents: 0,
+      tipCents: 0,
+      feesCents: 0,
+      tipPercent: 0,
+      paidById: selfId,
+      totalCents: 3000,
+      settledParticipantIds: ['p2'],
+      groupId: '',
+      createdAtMs: 1,
+      updatedAtMs: 1,
+    },
+    // Standalone open split paid by Bob; current user owes 500
+    {
+      id: 'spl_owe',
+      ownerUid: uid,
+      title: 'Coffee',
+      currency: 'C$',
+      status: 'open',
+      participants: [
+        { id: selfId, name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+      ],
+      items: [
+        { id: 'i2', name: 'Latte', quantity: 1, unitPriceCents: 1000, claimedBy: [selfId, 'p2'] },
+      ],
+      taxCents: 0,
+      tipCents: 0,
+      feesCents: 0,
+      tipPercent: 0,
+      paidById: 'p2',
+      totalCents: 1000,
+      settledParticipantIds: [],
+      groupId: '',
+      createdAtMs: 2,
+      updatedAtMs: 2,
+    },
+    // Group-linked split MUST be ignored to avoid double counting with groupExpensesByGroupId
+    {
+      id: 'spl_group_linked',
+      ownerUid: uid,
+      title: 'Cabin Dinner',
+      currency: 'C$',
+      status: 'open',
+      participants: [
+        { id: selfId, name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+        { id: 'p2', name: 'Bob', colorIndex: 1, linkedMemberId: '' },
+      ],
+      items: [
+        { id: 'i3', name: 'Steak', quantity: 1, unitPriceCents: 5000, claimedBy: [selfId, 'p2'] },
+      ],
+      taxCents: 0,
+      tipCents: 0,
+      feesCents: 0,
+      tipPercent: 0,
+      paidById: selfId,
+      totalCents: 5000,
+      settledParticipantIds: [],
+      groupId: 'g1',
+      createdAtMs: 3,
+      updatedAtMs: 3,
+    },
+  ];
+
+  const groups = [
+    {
+      id: 'g1',
+      name: 'Ski Trip',
+      category: 'Trip',
+      currency: 'C$',
+      ownerUid: uid,
+      memberUids: [uid],
+      members: [
+        { id: 'm1', name: 'Alan', uid, colorIndex: 0 },
+        { id: 'm2', name: 'Bob', uid: '', colorIndex: 1 },
+      ],
+      inviteCode: 'SKI123',
+      createdAtMs: 1,
+      updatedAtMs: 1,
+    },
+    {
+      id: 'g2',
+      name: 'Apt 4B',
+      category: 'Home',
+      currency: 'C$',
+      ownerUid: uid,
+      memberUids: [uid],
+      members: [
+        { id: 'm1', name: 'Alan', uid, colorIndex: 0 },
+        { id: 'm2', name: 'Devon', uid: '', colorIndex: 2 },
+      ],
+      inviteCode: 'APT4B1',
+      createdAtMs: 1,
+      updatedAtMs: 1,
+    },
+  ];
+
+  const groupExpensesByGroupId = {
+    g1: [
+      {
+        id: 'e1',
+        groupId: 'g1',
+        description: 'Lift passes',
+        amountCents: 4000,
+        paidByMemberId: 'm1',
+        isSettlement: false,
+        splitMode: 'equal',
+        shares: { m1: 2000, m2: 2000 },
+        createdByUid: uid,
+        linkedSplitId: 'spl_group_linked',
+        createdAtMs: 1,
+      },
+    ],
+    g2: [
+      {
+        id: 'e2',
+        groupId: 'g2',
+        description: 'Utilities',
+        amountCents: 2000,
+        paidByMemberId: 'm2',
+        isSettlement: false,
+        splitMode: 'equal',
+        shares: { m1: 1000, m2: 1000 },
+        createdByUid: 'u2',
+        linkedSplitId: '',
+        createdAtMs: 2,
+      },
+    ],
+  };
+
+  // Owed: Cara (1000) + Ski Trip (2000) = 3000
+  // Owe: Bob on Coffee (500) + Apt 4B (1000) = 1500
+  // Net: +1500, Total: 4500, owedPercent: 67%, owePercent: 33%
+  const summary = computeHomeNetBalanceSummary({
+    uid,
+    splits,
+    groups,
+    groupExpensesByGroupId,
+  });
+
+  assert.equal(summary.owedToYouCents, 3000);
+  assert.equal(summary.youOweCents, 1500);
+  assert.equal(summary.netCents, 1500);
+  assert.equal(summary.owedPercent, 67);
+  assert.equal(summary.owePercent, 33);
+  assert.deepEqual(
+    summary.owedItems.map((i) => ({ label: i.label, amountCents: i.amountCents, kind: i.kind })),
+    [
+      { label: 'Ski Trip', amountCents: 2000, kind: 'group' },
+      { label: 'Cara', amountCents: 1000, kind: 'split' },
+    ],
+  );
+  assert.deepEqual(
+    summary.oweItems.map((i) => ({ label: i.label, amountCents: i.amountCents, kind: i.kind })),
+    [
+      { label: 'Apt 4B', amountCents: 1000, kind: 'group' },
+      { label: 'Bob', amountCents: 500, kind: 'split' },
+    ],
+  );
+});
+
+test('computeHomeNetBalanceSummary handles balanced and all-settled states', () => {
+  const uid = 'u1';
+  const settled = computeHomeNetBalanceSummary({ uid, splits: [], groups: [] });
+  assert.equal(settled.owedToYouCents, 0);
+  assert.equal(settled.youOweCents, 0);
+  assert.equal(settled.netCents, 0);
+  assert.equal(settled.owedPercent, 100);
+  assert.equal(settled.owePercent, 0);
+
+  const balanced = computeHomeNetBalanceSummary({
+    uid,
+    splits: [
+      {
+        id: 'spl_1',
+        ownerUid: uid,
+        title: 'Brunch',
+        currency: 'C$',
+        status: 'open',
+        participants: [
+          { id: 'me', name: 'Alan', colorIndex: 0, linkedMemberId: '' },
+          { id: 'p2', name: 'Maya', colorIndex: 1, linkedMemberId: '' },
+        ],
+        items: [
+          { id: 'i1', name: 'Food', quantity: 1, unitPriceCents: 2000, claimedBy: ['me', 'p2'] },
+        ],
+        taxCents: 0,
+        tipCents: 0,
+        feesCents: 0,
+        tipPercent: 0,
+        paidById: 'me',
+        totalCents: 2000,
+        groupId: '',
+        createdAtMs: 1,
+        updatedAtMs: 1,
+      },
+    ],
+    groups: [
+      {
+        id: 'g1',
+        name: 'Roommates',
+        category: 'Home',
+        currency: 'C$',
+        ownerUid: uid,
+        memberUids: [uid],
+        members: [
+          { id: 'm1', name: 'Alan', uid, colorIndex: 0 },
+          { id: 'm2', name: 'Jordan', uid: '', colorIndex: 1 },
+        ],
+        inviteCode: 'RM1234',
+        createdAtMs: 1,
+        updatedAtMs: 1,
+      },
+    ],
+    groupExpensesByGroupId: {
+      g1: [
+        {
+          id: 'e1',
+          groupId: 'g1',
+          description: 'Internet',
+          amountCents: 2000,
+          paidByMemberId: 'm2',
+          isSettlement: false,
+          splitMode: 'equal',
+          shares: { m1: 1000, m2: 1000 },
+          createdByUid: 'u2',
+          linkedSplitId: '',
+          createdAtMs: 1,
+        },
+      ],
+    },
+  });
+
+  assert.equal(balanced.owedToYouCents, 1000);
+  assert.equal(balanced.youOweCents, 1000);
+  assert.equal(balanced.netCents, 0);
+  assert.equal(balanced.owedPercent, 50);
+  assert.equal(balanced.owePercent, 50);
+});
+
