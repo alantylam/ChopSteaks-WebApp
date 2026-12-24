@@ -444,30 +444,25 @@ function ChopSteaksApp() {
     { id: 'settings' as const, label: 'Settings', icon: SettingsIcon },
   ];
 
-  // Contextual quick action button configuration
+  // Contextual floating action pill configuration
   const quickActionConfig =
-    route.view === 'home'
+    route.view === 'groups'
       ? {
-          label: 'New Split',
-          onClick: () => setRoute({ view: 'quick-split', autoScan: false }),
+          label: 'New Group',
+          onClick: () => setCreateGroupModalOpen(true),
         }
-      : route.view === 'groups'
+      : route.view === 'group-detail'
         ? {
-            label: 'New Group',
-            onClick: () => setCreateGroupModalOpen(true),
+            label: 'Add Expense',
+            onClick: () =>
+              setRoute({
+                view: 'quick-split',
+                autoScan: false,
+                preselectedGroupId: route.groupId,
+                initialEntryMode: 'itemized',
+              }),
           }
-        : route.view === 'group-detail'
-          ? {
-              label: 'Add Expense',
-              onClick: () =>
-                setRoute({
-                  view: 'quick-split',
-                  autoScan: false,
-                  preselectedGroupId: route.groupId,
-                  initialEntryMode: 'itemized',
-                }),
-            }
-          : null;
+        : null;
 
   const routeKey =
     route.view === 'group-detail'
@@ -530,26 +525,6 @@ function ChopSteaksApp() {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-2 justify-self-end">
-            <AnimatePresence initial={false}>
-              {quickActionConfig && (
-                <motion.button
-                  key="header-quick-action"
-                  type="button"
-                  initial={{ opacity: 0, scale: 0.85 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.85 }}
-                  transition={{ duration: 0.16, ease: APPLE_EASE }}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={quickActionConfig.onClick}
-                  title={quickActionConfig.label}
-                  aria-label={quickActionConfig.label}
-                  className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#1C1917] dark:text-[#F5F5F4] hover:bg-[#EFECE6] dark:hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-5 h-5" />
-                </motion.button>
-              )}
-            </AnimatePresence>
-
             <motion.button
               type="button"
               whileTap={{ scale: 0.95 }}
@@ -725,7 +700,7 @@ function ChopSteaksApp() {
 
       {/* Contextual Floating Action Pill on Groups / Group Detail */}
       <AnimatePresence>
-        {quickActionConfig && route.view !== 'home' && (
+        {quickActionConfig && (
           <motion.button
             key={quickActionConfig.label}
             type="button"
