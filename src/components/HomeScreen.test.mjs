@@ -454,3 +454,30 @@ describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
   });
 });
 
+describe('HomeScreen overflow fade-out edges', () => {
+  it('renders horizontal overflow fade attributes on the Your Groups pill strip', () => {
+    const html = renderHome([], { groups: [makeGroup()] });
+    assert.match(html, /data-groups-overflow-container="true"/);
+    assert.match(html, /home-horizontal-fade/);
+    assert.match(html, /data-fade-left="false"/);
+    assert.match(html, /data-fade-right="false"/);
+  });
+
+  it('renders a non-interactive bottom fade scrim when splits are visible', () => {
+    const html = renderHome([makeSplit({ id: 'spl_fade', title: 'Dinner', status: 'open' })]);
+    assert.match(html, /data-splits-bottom-fade="true"/);
+    assert.match(html, /aria-hidden="true"[^>]*data-splits-bottom-fade="true"/);
+    assert.match(html, /pointer-events-none/);
+    assert.match(html, /home-bottom-fade/);
+  });
+
+  it('omits the bottom fade scrim when splits are empty or loading', () => {
+    const emptyHtml = renderHome([]);
+    assert.doesNotMatch(emptyHtml, /data-splits-bottom-fade/);
+
+    const loadingHtml = renderHome([makeSplit()], { loading: true });
+    assert.doesNotMatch(loadingHtml, /data-splits-bottom-fade/);
+  });
+});
+
+

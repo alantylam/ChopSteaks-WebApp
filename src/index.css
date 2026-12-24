@@ -310,3 +310,70 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Smooth edge fade mask for horizontally overflowing Home group strip */
+@property --edge-fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.home-horizontal-fade {
+  --edge-fade-left: 0px;
+  --edge-fade-right: 0px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--edge-fade-left),
+    #000 calc(100% - var(--edge-fade-right)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--edge-fade-left),
+    #000 calc(100% - var(--edge-fade-right)),
+    transparent 100%
+  );
+  transition: --edge-fade-left 180ms ease, --edge-fade-right 180ms ease;
+}
+
+.home-horizontal-fade[data-fade-left="true"] {
+  --edge-fade-left: 28px;
+}
+
+.home-horizontal-fade[data-fade-right="true"] {
+  --edge-fade-right: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-horizontal-fade {
+    transition: none;
+  }
+}
+
+/* Soft bottom-edge fade scrim for vertically overflowing Home splits list */
+.home-bottom-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(250, 249, 246, 0) 0%,
+    rgba(250, 249, 246, 0.72) 55%,
+    rgba(250, 249, 246, 0.96) 100%
+  );
+}
+
+.dark .home-bottom-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(20, 19, 17, 0) 0%,
+    rgba(20, 19, 17, 0.72) 55%,
+    rgba(20, 19, 17, 0.96) 100%
+  );
+}
+
