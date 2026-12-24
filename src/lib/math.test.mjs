@@ -9,6 +9,7 @@ import {
   computeExactAllocation,
   computeGroupBalances,
   computeGroupExpenseStatuses,
+  computeHomeNetBalanceSummary,
   computeLinkedSplitStatuses,
   computePercentAllocation,
   computeSplitBreakdown,
