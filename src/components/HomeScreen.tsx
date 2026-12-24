@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDownLeft,
@@ -29,6 +29,11 @@ import {
   getFirstName,
   isCurrentUserParticipant,
 } from '../lib/math';
+import {
+  computeHorizontalOverflowState,
+  computeVerticalBottomOverflow,
+  type HorizontalOverflowState,
+} from '../lib/overflowFade';
 import { GroupCategoryBadge } from './AvatarBadge';
 import {
   APPLE_EASE,
@@ -78,6 +83,14 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [filter, setFilter] = useState<HomeSplitFilter>(initialFilter);
   const [selectedBalanceSide, setSelectedBalanceSide] = useState<'owed' | 'owe' | null>(null);
+  const groupsScrollRef = useRef<HTMLDivElement | null>(null);
+  const splitsListRef = useRef<HTMLDivElement | null>(null);
+  const [groupsFade, setGroupsFade] = useState<HorizontalOverflowState>({
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
+  const [showBottomFade, setShowBottomFade] = useState(false);
+
   const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
   const getEffectiveStatus = (split: ReceiptSplit): 'open' | 'settled' =>
     split.groupId?.trim() && groupSplitStatuses?.[split.id]
@@ -94,6 +107,89 @@ export function HomeScreen({
     groupExpensesByGroupId,
   });
   const firstName = getFirstName(profile.billDisplayName || profile.displayName);
+
+  const updateGroupsFade = useCallback(() => {
+    const el = groupsScrollRef.current;
+    if (!el) return;
+    const next = computeHorizontalOverflowState({
+      scrollLeft: el.scrollLeft,
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+    });
+    setGroupsFade((prev) =>
+      prev.canScrollLeft === next.canScrollLeft &&
+      prev.canScrollRight === next.canScrollRight
+        ? prev
+        : next,
+    );
+  }, []);
+
+  useEffect(() => {
+    updateGroupsFade();
+    const rafId =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(updateGroupsFade)
+        : null;
+    const el = groupsScrollRef.current;
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateGroupsFade);
+      observer.observe(el);
+    }
+    window.addEventListener('resize', updateGroupsFade, { passive: true });
+    return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      observer?.disconnect();
+      window.removeEventListener('resize', updateGroupsFade);
+    };
+  }, [groups.length, updateGroupsFade]);
+
+  const updateSplitsBottomFade = useCallback(() => {
+    if (loading || visibleSplits.length === 0 || typeof window === 'undefined') {
+      setShowBottomFade(false);
+      return;
+    }
+    const el = splitsListRef.current;
+    if (!el) {
+      setShowBottomFade(false);
+      return;
+    }
+    const bottomInset = window.innerWidth < 768 ? 56 : 0;
+    const next = computeVerticalBottomOverflow({
+      contentBottom: el.getBoundingClientRect().bottom,
+      viewportHeight: window.innerHeight,
+      bottomInset,
+      scrollY: window.scrollY,
+      scrollHeight: document.documentElement.scrollHeight,
+    });
+    setShowBottomFade((prev) => (prev === next ? prev : next));
+  }, [loading, visibleSplits.length]);
+
+  useEffect(() => {
+    updateSplitsBottomFade();
+    const rafId =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(updateSplitsBottomFade)
+        : null;
+    const el = splitsListRef.current;
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateSplitsBottomFade);
+      observer.observe(el);
+    }
+    window.addEventListener('scroll', updateSplitsBottomFade, { passive: true });
+    window.addEventListener('resize', updateSplitsBottomFade, { passive: true });
+    return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      observer?.disconnect();
+      window.removeEventListener('scroll', updateSplitsBottomFade);
+      window.removeEventListener('resize', updateSplitsBottomFade);
+    };
+  }, [loading, visibleSplits.length, filter, selectedBalanceSide, updateSplitsBottomFade]);
 
   const handleCopyReminder = async (
     split: ReceiptSplit,
@@ -434,7 +530,14 @@ export function HomeScreen({
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+        <div
+          ref={groupsScrollRef}
+          onScroll={updateGroupsFade}
+          data-groups-overflow-container="true"
+          data-fade-left={groupsFade.canScrollLeft ? 'true' : 'false'}
+          data-fade-right={groupsFade.canScrollRight ? 'true' : 'false'}
+          className="flex items-center gap-2.5 overflow-x-auto no-scrollbar home-horizontal-fade py-1 -my-1 -mx-1 px-1"
+        >
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -585,6 +688,7 @@ export function HomeScreen({
               </motion.div>
             ) : (
               <motion.div
+                ref={splitsListRef}
                 key={`list-${filter}`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1030,6 +1134,17 @@ export function HomeScreen({
               </motion.div>
             )}
           </AnimatePresence>
+        )}
+
+        {!loading && visibleSplits.length > 0 && (
+          <div
+            aria-hidden="true"
+            data-splits-bottom-fade="true"
+            data-visible={showBottomFade ? 'true' : 'false'}
+            className={`fixed bottom-0 left-0 right-0 z-30 h-24 md:h-16 pointer-events-none home-bottom-fade transition-opacity duration-200 ${
+              showBottomFade ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         )}
       </section>
     </div>
