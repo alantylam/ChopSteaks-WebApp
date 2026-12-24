@@ -40,6 +40,7 @@ import {
   APPLE_SPRING,
   TiltHeroCard,
 } from './MotionPrimitives';
+import { SplitFlapBalance } from './SplitFlapBalance';
 
 type HomeSplitFilter = 'open' | 'all' | 'settled';
 
@@ -290,37 +291,30 @@ export function HomeScreen({
           <TiltHeroCard className="p-5 sm:p-6">
             <div className="space-y-4">
               {/* Top Net Balance Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
                   <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#57534E] dark:text-[#D6D3CD]/80">
                     {isAllClear ? 'All Settled Up' : 'Net Balance'}
                   </p>
-                  <div
-                    data-hero-net-amount="true"
-                    className={`font-money text-4xl sm:text-[42px] font-bold tracking-tight mt-1.5 leading-none ${
-                      isPositive
-                        ? 'text-[#2D7A5E] dark:text-emerald-300'
+
+                  <span
+                    data-hero-net-badge="true"
+                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                      isPositive || isAllClear
+                        ? 'bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300'
                         : isNegative
-                          ? 'text-[#B8543B] dark:text-[#F09A84]'
-                          : 'text-[#1C1917] dark:text-[#FAF9F6]'
+                          ? 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                          : 'bg-white/85 dark:bg-[#2A2622] text-[#1C1917] dark:text-[#F5F5F4] border border-[#1C1917]/[0.08] dark:border-white/[0.12]'
                     }`}
                   >
-                    {signedNetLabel}
-                  </div>
+                    {badgeLabel}
+                  </span>
                 </div>
 
-                <span
-                  data-hero-net-badge="true"
-                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
-                    isPositive || isAllClear
-                      ? 'bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300'
-                      : isNegative
-                        ? 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
-                        : 'bg-white/85 dark:bg-[#2A2622] text-[#1C1917] dark:text-[#F5F5F4] border border-[#1C1917]/[0.08] dark:border-white/[0.12]'
-                  }`}
-                >
-                  {badgeLabel}
-                </span>
+                <SplitFlapBalance
+                  value={signedNetLabel}
+                  tone={isPositive ? 'positive' : isNegative ? 'negative' : 'zero'}
+                />
               </div>
 
               {/* Sculpted Glass Capsule Balance Bar */}
