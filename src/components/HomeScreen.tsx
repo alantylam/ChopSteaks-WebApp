@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Camera,
   Check,
   ChevronRight,
@@ -14,10 +16,12 @@ import {
 } from 'lucide-react';
 import type {
   ExpenseGroup,
+  GroupExpense,
   ReceiptSplit,
   UserProfile,
 } from '../types/chopsteaks';
 import {
+  computeHomeNetBalanceSummary,
   computeSplitBreakdown,
   computeSplitSettlementSummary,
   formatCents,
@@ -29,7 +33,6 @@ import { GroupCategoryBadge } from './AvatarBadge';
 import {
   APPLE_EASE,
   APPLE_SPRING,
-  SettlementRing,
   TiltHeroCard,
 } from './MotionPrimitives';
 
@@ -39,6 +42,7 @@ interface HomeScreenProps {
   profile: UserProfile;
   splits: ReceiptSplit[];
   groups: ExpenseGroup[];
+  groupExpensesByGroupId?: Readonly<Record<string, GroupExpense[]>>;
   groupSplitStatuses?: Readonly<Record<string, 'open' | 'settled'>>;
   loading: boolean;
   initialFilter?: HomeSplitFilter;
@@ -58,6 +62,7 @@ export function HomeScreen({
   profile,
   splits,
   groups,
+  groupExpensesByGroupId,
   groupSplitStatuses,
   loading,
   initialFilter = 'open',
@@ -72,6 +77,7 @@ export function HomeScreen({
   onToast,
 }: HomeScreenProps) {
   const [filter, setFilter] = useState<HomeSplitFilter>(initialFilter);
+  const [selectedBalanceSide, setSelectedBalanceSide] = useState<'owed' | 'owe' | null>(null);
   const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
   const getEffectiveStatus = (split: ReceiptSplit): 'open' | 'settled' =>
     split.groupId?.trim() && groupSplitStatuses?.[split.id]
@@ -81,9 +87,12 @@ export function HomeScreen({
   const settledSplits = splits.filter((s) => getEffectiveStatus(s) === 'settled');
   const visibleSplits =
     filter === 'open' ? openSplits : filter === 'settled' ? settledSplits : splits;
-  const openTotalCents = openSplits.reduce((sum, s) => sum + s.totalCents, 0);
-  const settledPercent =
-    splits.length > 0 ? Math.round((settledSplits.length / splits.length) * 100) : 100;
+  const balanceSummary = computeHomeNetBalanceSummary({
+    uid: profile.uid,
+    splits,
+    groups,
+    groupExpensesByGroupId,
+  });
   const firstName = getFirstName(profile.billDisplayName || profile.displayName);
 
   const handleCopyReminder = async (
@@ -130,30 +139,257 @@ export function HomeScreen({
         </span>
       </motion.div>
 
-      {/* Apple Card-inspired Warm Ceramic Hero Card */}
-      <TiltHeroCard className="p-6 sm:p-7">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#57534E] dark:text-[#D6D3CD]/80">
-              Open Splits
-            </p>
-            <div className="font-money text-4xl sm:text-[44px] font-bold tracking-tight text-[#1C1917] dark:text-[#FAF9F6] mt-1.5 leading-none">
-              {formatCents(openTotalCents, profile.defaultCurrency)}
-            </div>
-            <p className="text-xs sm:text-sm font-medium text-[#57534E] dark:text-[#D6D3CD]/80 mt-3.5">
-              Across {groups.length} active group{groups.length === 1 ? '' : 's'} ·{' '}
-              {settledSplits.length} settled
-            </p>
-          </div>
+      {/* Apple Card-inspired Warm Ceramic Hero Card — Net Position & Sculpted Glass Capsule */}
+      {(() => {
+        const {
+          owedToYouCents,
+          youOweCents,
+          netCents,
+          owedPercent,
+          owePercent,
+          owedItems,
+          oweItems,
+        } = balanceSummary;
+        const totalMovementCents = owedToYouCents + youOweCents;
+        const isAllClear = totalMovementCents === 0;
+        const isPositive = netCents > 0;
+        const isNegative = netCents < 0;
 
-          <SettlementRing
-            percentage={settledPercent}
-            label={splits.length === 0 ? 'all clear' : 'settled'}
-            size={92}
-            strokeWidth={7}
-          />
-        </div>
-      </TiltHeroCard>
+        const signedNetLabel = isPositive
+          ? `+${formatCents(netCents, profile.defaultCurrency)}`
+          : isNegative
+            ? `−${formatCents(Math.abs(netCents), profile.defaultCurrency)}`
+            : formatCents(0, profile.defaultCurrency);
+
+        const badgeLabel = isPositive
+          ? 'Owed to you'
+          : isNegative
+            ? 'You owe'
+            : isAllClear
+              ? 'All clear'
+              : 'Even balance';
+
+        const owedMeta =
+          owedItems.length === 0
+            ? 'No pending shares'
+            : owedItems.every((i) => i.kind === 'group')
+              ? `${owedItems.length} group${owedItems.length === 1 ? '' : 's'}`
+              : `${owedItems.length} pending`;
+
+        const oweMeta =
+          oweItems.length === 0
+            ? 'Nothing owed'
+            : oweItems.every((i) => i.kind === 'group')
+              ? `${oweItems.length} group${oweItems.length === 1 ? '' : 's'}`
+              : `${oweItems.length} item${oweItems.length === 1 ? '' : 's'}`;
+
+        const activeItems =
+          selectedBalanceSide === 'owed'
+            ? owedItems
+            : selectedBalanceSide === 'owe'
+              ? oweItems
+              : [];
+
+        return (
+          <TiltHeroCard className="p-5 sm:p-6">
+            <div className="space-y-4">
+              {/* Top Net Balance Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#57534E] dark:text-[#D6D3CD]/80">
+                    {isAllClear ? 'All Settled Up' : 'Net Balance'}
+                  </p>
+                  <div
+                    data-hero-net-amount="true"
+                    className={`font-money text-4xl sm:text-[42px] font-bold tracking-tight mt-1.5 leading-none ${
+                      isPositive
+                        ? 'text-[#2D7A5E] dark:text-emerald-300'
+                        : isNegative
+                          ? 'text-[#B8543B] dark:text-[#F09A84]'
+                          : 'text-[#1C1917] dark:text-[#FAF9F6]'
+                    }`}
+                  >
+                    {signedNetLabel}
+                  </div>
+                </div>
+
+                <span
+                  data-hero-net-badge="true"
+                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                    isPositive || isAllClear
+                      ? 'bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300'
+                      : isNegative
+                        ? 'bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]'
+                        : 'bg-white/85 dark:bg-[#2A2622] text-[#1C1917] dark:text-[#F5F5F4] border border-[#1C1917]/[0.08] dark:border-white/[0.12]'
+                  }`}
+                >
+                  {badgeLabel}
+                </span>
+              </div>
+
+              {/* Sculpted Glass Capsule Balance Bar */}
+              <div className="space-y-2" data-hero-balance-bar="sculpted-capsule">
+                <div
+                  className="cupertino-glass-track h-4 rounded-full p-[3px] flex items-center gap-[3px]"
+                  role="img"
+                  aria-label={
+                    isAllClear
+                      ? '100% settled'
+                      : `${owedPercent}% coming in, ${owePercent}% going out`
+                  }
+                >
+                  {owedPercent > 0 && (
+                    <motion.div
+                      initial={false}
+                      animate={{
+                        width: `${owedPercent}%`,
+                        opacity: selectedBalanceSide === 'owe' ? 0.35 : 1,
+                      }}
+                      transition={{ duration: 0.45, ease: APPLE_EASE }}
+                      className={`cupertino-seg-sage cupertino-seg-specular h-full rounded-full ${
+                        selectedBalanceSide !== 'owe' &&
+                        (isAllClear || owedPercent >= owePercent || selectedBalanceSide === 'owed')
+                          ? 'cupertino-glow-sage'
+                          : ''
+                      }`}
+                    />
+                  )}
+                  {owedPercent > 0 && owePercent > 0 && (
+                    <div
+                      aria-hidden="true"
+                      className="w-[3px] h-full rounded-full shrink-0 bg-[#FAF9F6] dark:bg-[#2A2622] opacity-90"
+                    />
+                  )}
+                  {owePercent > 0 && (
+                    <motion.div
+                      initial={false}
+                      animate={{
+                        width: `${owePercent}%`,
+                        opacity: selectedBalanceSide === 'owed' ? 0.35 : 1,
+                      }}
+                      transition={{ duration: 0.45, ease: APPLE_EASE }}
+                      className={`cupertino-seg-coral cupertino-seg-specular h-full rounded-full ${
+                        selectedBalanceSide !== 'owed' &&
+                        (owePercent > owedPercent || selectedBalanceSide === 'owe')
+                          ? 'cupertino-glow-coral'
+                          : ''
+                      }`}
+                    />
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
+                  <span>{isAllClear ? '100% settled' : `${owedPercent}% coming in`}</span>
+                  <span>
+                    {isAllClear
+                      ? `${formatCents(0, profile.defaultCurrency)} pending`
+                      : `${owePercent}% going out`}
+                  </span>
+                </div>
+              </div>
+
+              {/* Two Interactive Directional Stat Tiles */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  data-balance-tile="owed"
+                  aria-pressed={selectedBalanceSide === 'owed'}
+                  onClick={() =>
+                    setSelectedBalanceSide((prev) => (prev === 'owed' ? null : 'owed'))
+                  }
+                  className={`rounded-2xl p-3 text-left cursor-pointer cupertino-hero-tile ${
+                    selectedBalanceSide === 'owed' ? 'cupertino-hero-tile-active' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-1 text-xs font-semibold text-[#2D7A5E] dark:text-emerald-300">
+                    <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>You&apos;re owed</span>
+                  </div>
+                  <div className="font-money text-lg font-bold text-[#1C1917] dark:text-[#FAF9F6] mt-1 leading-tight">
+                    {formatCents(owedToYouCents, profile.defaultCurrency)}
+                  </div>
+                  <div className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                    {owedMeta}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  data-balance-tile="owe"
+                  aria-pressed={selectedBalanceSide === 'owe'}
+                  onClick={() =>
+                    setSelectedBalanceSide((prev) => (prev === 'owe' ? null : 'owe'))
+                  }
+                  className={`rounded-2xl p-3 text-left cursor-pointer cupertino-hero-tile ${
+                    selectedBalanceSide === 'owe' ? 'cupertino-hero-tile-active' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-1 text-xs font-semibold text-[#B8543B] dark:text-[#F09A84]">
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    <span>You owe</span>
+                  </div>
+                  <div className="font-money text-lg font-bold text-[#1C1917] dark:text-[#FAF9F6] mt-1 leading-tight">
+                    {formatCents(youOweCents, profile.defaultCurrency)}
+                  </div>
+                  <div className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5 truncate">
+                    {oweMeta}
+                  </div>
+                </button>
+              </div>
+
+              {/* Expandable Breakdown Strip */}
+              <AnimatePresence initial={false}>
+                {selectedBalanceSide !== null && (
+                  <motion.div
+                    key={selectedBalanceSide}
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: APPLE_EASE }}
+                    data-hero-breakdown={selectedBalanceSide}
+                    className="rounded-2xl p-2.5 bg-white/85 dark:bg-[#26221E]/90 border border-[#1C1917]/[0.08] dark:border-white/[0.1] space-y-1.5"
+                  >
+                    {activeItems.length === 0 ? (
+                      <p className="text-xs text-[#57534E] dark:text-[#D6D3CD] px-1.5 py-1">
+                        {selectedBalanceSide === 'owed'
+                          ? 'No one owes you anything right now.'
+                          : 'You don\u2019t owe anything right now.'}
+                      </p>
+                    ) : (
+                      activeItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            if (item.kind === 'group' && item.groupId) {
+                              onOpenGroupDetail(item.groupId);
+                            } else if (item.kind === 'split' && item.splitId) {
+                              onOpenQuickSplit({ splitId: item.splitId });
+                            }
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left hover:bg-[#1C1917]/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                              {item.label}
+                            </div>
+                            <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E] truncate">
+                              {item.kind === 'group' ? 'Group balance' : item.sublabel || 'Quick Split'}
+                            </div>
+                          </div>
+                          <span className="font-money text-xs font-bold text-[#1C1917] dark:text-[#FAF9F6] shrink-0">
+                            {formatCents(item.amountCents, profile.defaultCurrency)}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </TiltHeroCard>
+        );
+      })()}
 
       {/* Two Primary Tactile Pill Action Buttons */}
       <section className="grid grid-cols-2 gap-3">
