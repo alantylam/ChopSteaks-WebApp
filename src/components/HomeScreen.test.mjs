@@ -309,6 +309,31 @@ describe('HomeScreen splits action cards', () => {
       assert.doesNotMatch(btn, /\bsm:group-hover:opacity-100\b/);
     }
   });
+
+  it('aligns group-linked and quick split cards with matching trailing slot, padding, and top alignment', () => {
+    const html = renderHome(
+      [
+        makeSplit({ id: 'spl_open_align', title: 'Open Dinner', groupId: '', status: 'open' }),
+        makeSplit({ id: 'spl_group_align', title: 'Cabin Groceries', groupId: 'g1', status: 'open' }),
+        makeSplit({ id: 'spl_settled_align', title: 'Settled Coffee', groupId: '', status: 'settled' }),
+      ],
+      { groups: [makeGroup()], initialFilter: 'all' },
+    );
+
+    // Group-linked card includes trailing w-8 h-8 chevron slot inside flex items-start gap-2 shrink-0
+    assert.match(
+      html,
+      /<div class="flex items-start gap-2 shrink-0">[\s\S]*?data-status-readonly="true"[\s\S]*?data-split-trailing="group-chevron"[^>]*class="[^"]*\bw-8 h-8\b[^"]*"/,
+    );
+
+    // Settled quick split card matches p-4 sm:p-5 padding and items-start alignment
+    assert.doesNotMatch(html, /px-4 py-3\.5 sm:px-5 sm:py-4/);
+    const settledCard = html.match(
+      /<div[^>]*data-split-action="quick-split"[^>]*class="([^"]*)"[^>]*>[\s\S]*?Settled Coffee/,
+    );
+    assert.ok(settledCard, 'Expected settled quick split card');
+    assert.match(settledCard[1], /\bp-4 sm:p-5\b/);
+  });
 });
 
 describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
