@@ -287,6 +287,28 @@ describe('HomeScreen splits action cards', () => {
     assert.match(html, /1 open/);
     assert.match(html, /C\$12\.00/);
   });
+
+  it('keeps delete split buttons always visible without hover or breakpoint opacity classes', () => {
+    const html = renderHome(
+      [
+        makeSplit({ id: 'spl_open_del', title: 'Open Dinner', groupId: '', status: 'open' }),
+        makeSplit({ id: 'spl_settled_del', title: 'Settled Coffee', groupId: '', status: 'settled' }),
+      ],
+      { initialFilter: 'all' },
+    );
+
+    const openBtn = html.match(/<button[^>]*aria-label="Delete Open Dinner"[^>]*>/);
+    const settledBtn = html.match(/<button[^>]*aria-label="Delete Settled Coffee"[^>]*>/);
+
+    assert.ok(openBtn, 'Expected delete button for open split');
+    assert.ok(settledBtn, 'Expected delete button for settled split');
+
+    for (const btn of [openBtn[0], settledBtn[0]]) {
+      assert.doesNotMatch(btn, /\bopacity-0\b/);
+      assert.doesNotMatch(btn, /\bsm:opacity-0\b/);
+      assert.doesNotMatch(btn, /\bsm:group-hover:opacity-100\b/);
+    }
+  });
 });
 
 describe('HomeScreen Net Position hero card (Sculpted Glass Capsule)', () => {
