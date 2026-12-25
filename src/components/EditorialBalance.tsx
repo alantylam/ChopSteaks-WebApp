@@ -42,14 +42,14 @@ export interface EditorialBalanceProps {
 
 const ACCENT_BAR_CLASSES: Record<BalanceTone, string> = {
   positive: 'bg-[#2D7A5E] dark:bg-[#6EE7B7]',
-  negative: 'bg-[#D96B52] dark:bg-[#F09A84]',
-  zero: 'bg-[#1C1917]/25 dark:bg-white/30',
+  negative: 'bg-[#B63E42] dark:bg-[#F2A0A3]',
+  zero: 'bg-[#3F1C16]/25 dark:bg-white/30',
 };
 
 const TONE_TEXT_CLASSES: Record<BalanceTone, string> = {
   positive: 'text-[#2D7A5E] dark:text-[#6EE7B7]',
-  negative: 'text-[#B8543B] dark:text-[#F09A84]',
-  zero: 'text-[#1C1917] dark:text-[#FAF9F6]',
+  negative: 'text-[#9C3236] dark:text-[#F2A0A3]',
+  zero: 'text-[#3F1C16] dark:text-[#F8F6F1]',
 };
 
 const CURRENCY_CODE_BY_SYMBOL: Record<string, string> = {
@@ -133,7 +133,7 @@ export function EditorialBalance({
           {parsed.fraction && (
             <span
               data-balance-fraction="true"
-              className="text-[28px] sm:text-[34px] font-light tracking-[-0.02em] opacity-55 ml-0.5 text-[#1C1917] dark:text-[#FAF9F6]"
+              className="text-[28px] sm:text-[34px] font-light tracking-[-0.02em] opacity-55 ml-0.5 text-[#3F1C16] dark:text-[#F8F6F1]"
             >
               {parsed.fraction}
             </span>
@@ -141,7 +141,7 @@ export function EditorialBalance({
           {normalizedCurrency && (
             <span
               data-balance-currency="true"
-              className="text-xs font-sans font-semibold tracking-[0.12em] uppercase text-[#78716C] dark:text-[#A8A29E] ml-2.5 shrink-0"
+              className="text-xs font-sans font-semibold tracking-[0.12em] uppercase text-[#846A63] dark:text-[#A9978E] ml-2.5 shrink-0"
             >
               {normalizedCurrency}
             </span>

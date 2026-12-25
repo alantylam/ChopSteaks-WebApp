@@ -72,7 +72,7 @@ export function TiltHeroCard({
         initial={{ opacity: 0, y: 14, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.5, ease: APPLE_EASE }}
-        className={`relative overflow-hidden cupertino-hero-mesh rounded-[28px] border border-[#1C1917]/[0.06] dark:border-white/[0.1] ${className}`}
+        className={`relative overflow-hidden cupertino-hero-mesh rounded-[28px] border border-[#3F1C16]/[0.06] dark:border-white/[0.1] ${className}`}
       >
         <motion.div
           aria-hidden="true"
@@ -114,7 +114,7 @@ export function SettlementRing({
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D96B52" />
+            <stop offset="0%" stopColor="#B63E42" />
             <stop offset="55%" stopColor="#E49B7A" />
             <stop offset="100%" stopColor="#6D9B84" />
           </linearGradient>
@@ -126,7 +126,7 @@ export function SettlementRing({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className="text-[#1C1917]/[0.09] dark:text-white/[0.12]"
+          className="text-[#3F1C16]/[0.09] dark:text-white/[0.12]"
         />
         <motion.circle
           cx={size / 2}
@@ -143,10 +143,10 @@ export function SettlementRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-display text-base font-bold text-[#1C1917] dark:text-[#FAF9F6] leading-none">
+        <span className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F8F6F1] leading-none">
           {clamped}%
         </span>
-        <span className="text-[10px] font-medium text-[#57534E] dark:text-[#A8A29E] mt-0.5 leading-none">
+        <span className="text-[10px] font-medium text-[#6C4D46] dark:text-[#A9978E] mt-0.5 leading-none">
           {label}
         </span>
       </div>
@@ -176,7 +176,7 @@ export function AppleModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 bg-[#1C1917]/40 dark:bg-black/65 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#3F1C16]/40 dark:bg-black/65 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -185,10 +185,10 @@ export function AppleModal({
             exit={{ opacity: 0, y: 28, scale: 0.97 }}
             transition={APPLE_SPRING}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${maxWidthClass} bg-[#FFFFFF] dark:bg-[#1D1B18] rounded-t-[28px] sm:rounded-[28px] border border-[#1C1917]/[0.08] dark:border-white/[0.1] shadow-2xl p-6 max-h-[90vh] overflow-y-auto`}
+            className={`w-full ${maxWidthClass} bg-[#FFFFFF] dark:bg-[#221B19] rounded-t-[28px] sm:rounded-[28px] border border-[#3F1C16]/[0.08] dark:border-white/[0.1] shadow-2xl p-6 max-h-[90vh] overflow-y-auto`}
           >
             {/* Mobile sheet handle */}
-            <div className="sm:hidden w-10 h-1 rounded-full bg-[#D6D3CD] dark:bg-white/20 mx-auto -mt-2 mb-4" />
+            <div className="sm:hidden w-10 h-1 rounded-full bg-[#D7CBC2] dark:bg-white/20 mx-auto -mt-2 mb-4" />
             {children}
           </motion.div>
         </motion.div>

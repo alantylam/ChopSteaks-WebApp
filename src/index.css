@@ -7,16 +7,16 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Cupertino Editorial Warm Ceramic Palette */
-  --color-canvas: #FAF9F6;
-  --color-canvas-dark: #141311;
+  --color-canvas: #F8F6F1;
+  --color-canvas-dark: #171211;
   --color-surface: #FFFFFF;
-  --color-surface-dark: #1D1B18;
-  --color-surface-muted: #F1EFEA;
-  --color-surface-muted-dark: #25221E;
-  --color-ink: #1C1917;
-  --color-ink-dark: #F5F5F4;
-  --color-coral: #D96B52;
-  --color-coral-soft: #FDF1EC;
+  --color-surface-dark: #221B19;
+  --color-surface-muted: #EFEBE4;
+  --color-surface-muted-dark: #2B221F;
+  --color-ink: #3F1C16;
+  --color-ink-dark: #F7F2EC;
+  --color-coral: #B63E42;
+  --color-coral-soft: #F9EBEB;
   --color-sage: #2D7A5E;
 }
 
@@ -40,40 +40,40 @@
 
 /* Warm Ceramic Editorial Backdrop (subtle warm ambient light) */
 .bg-cupertino-canvas {
-  background-color: #FAF9F6;
+  background-color: #F8F6F1;
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(250, 210, 194, 0.24), transparent 65%),
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(240, 198, 199, 0.24), transparent 65%),
     radial-gradient(ellipse 60% 45% at 95% 20%, rgba(223, 232, 220, 0.26), transparent 60%);
 }
 
 .dark .bg-cupertino-canvas {
-  background-color: #141311;
+  background-color: #171211;
   background-image:
-    radial-gradient(ellipse 75% 50% at 50% -15%, rgba(217, 107, 82, 0.12), transparent 65%),
+    radial-gradient(ellipse 75% 50% at 50% -15%, rgba(182, 62, 66, 0.12), transparent 65%),
     radial-gradient(ellipse 55% 40% at 90% 15%, rgba(74, 138, 114, 0.1), transparent 60%);
 }
 
 /* Signature Apple-Card-inspired Warm Gradient Mesh */
 .cupertino-hero-mesh {
-  background-color: #F7EFE7;
+  background-color: #F5EFE8;
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(253, 217, 181, 0.92) 0%, transparent 56%),
-    radial-gradient(circle at 52% 8%, rgba(248, 192, 174, 0.85) 0%, transparent 58%),
-    radial-gradient(circle at 90% 82%, rgba(212, 226, 210, 0.92) 0%, transparent 60%),
-    radial-gradient(circle at 20% 92%, rgba(245, 238, 228, 0.9) 0%, transparent 55%);
+    radial-gradient(circle at 12% 18%, rgba(245, 222, 200, 0.92) 0%, transparent 56%),
+    radial-gradient(circle at 52% 8%, rgba(238, 194, 194, 0.68) 0%, transparent 58%),
+    radial-gradient(circle at 90% 82%, rgba(212, 226, 210, 0.88) 0%, transparent 60%),
+    radial-gradient(circle at 20% 92%, rgba(245, 240, 232, 0.92) 0%, transparent 55%);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
-    0 20px 44px -22px rgba(28, 25, 23, 0.16),
-    0 4px 14px -6px rgba(28, 25, 23, 0.06);
+    0 20px 44px -22px rgba(63, 28, 22, 0.16),
+    0 4px 14px -6px rgba(63, 28, 22, 0.06);
 }
 
 .dark .cupertino-hero-mesh {
-  background-color: #1C1916;
+  background-color: #1F1816;
   background-image:
-    radial-gradient(circle at 14% 16%, rgba(168, 96, 62, 0.48) 0%, transparent 58%),
-    radial-gradient(circle at 54% 10%, rgba(154, 78, 72, 0.42) 0%, transparent 58%),
-    radial-gradient(circle at 88% 84%, rgba(62, 102, 86, 0.46) 0%, transparent 62%),
-    radial-gradient(circle at 18% 90%, rgba(34, 30, 26, 0.85) 0%, transparent 58%);
+    radial-gradient(circle at 14% 16%, rgba(145, 68, 52, 0.42) 0%, transparent 58%),
+    radial-gradient(circle at 54% 10%, rgba(154, 62, 68, 0.38) 0%, transparent 58%),
+    radial-gradient(circle at 88% 84%, rgba(56, 98, 82, 0.44) 0%, transparent 62%),
+    radial-gradient(circle at 18% 90%, rgba(30, 22, 20, 0.9) 0%, transparent 58%);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
     0 24px 52px -24px rgba(0, 0, 0, 0.7),
@@ -82,10 +82,10 @@
 
 /* Sculpted Glass Capsule balance bar for Home hero */
 .cupertino-glass-track {
-  background-color: rgba(28, 25, 23, 0.075);
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  background-color: rgba(63, 28, 22, 0.075);
+  border: 1px solid rgba(63, 28, 22, 0.08);
   box-shadow:
-    inset 0 1px 2.5px rgba(28, 25, 23, 0.12),
+    inset 0 1px 2.5px rgba(63, 28, 22, 0.12),
     inset 0 -1px 0 rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -104,7 +104,7 @@
 }
 
 .cupertino-seg-coral {
-  background: linear-gradient(90deg, #E88B6F 0%, #DF785E 48%, #D96B52 100%);
+  background: linear-gradient(90deg, #CF565A 0%, #C2474B 48%, #B63E42 100%);
 }
 
 .cupertino-seg-specular {
@@ -129,7 +129,7 @@
 }
 
 .cupertino-glow-coral {
-  box-shadow: 0 4px 14px -3px rgba(217, 107, 82, 0.42);
+  box-shadow: 0 4px 14px -3px rgba(182, 62, 66, 0.42);
 }
 
 .dark .cupertino-glow-coral {
@@ -138,50 +138,50 @@
 
 .cupertino-hero-tile {
   background-color: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  border: 1px solid rgba(63, 28, 22, 0.08);
   transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease, box-shadow 160ms ease;
 }
 
 .cupertino-hero-tile:hover {
   background-color: rgba(255, 255, 255, 0.94);
-  border-color: rgba(28, 25, 23, 0.16);
+  border-color: rgba(63, 28, 22, 0.16);
   transform: translateY(-1px);
 }
 
 .cupertino-hero-tile-active {
   background-color: rgba(255, 255, 255, 0.96);
-  border-color: rgba(28, 25, 23, 0.18);
-  box-shadow: 0 6px 16px -8px rgba(28, 25, 23, 0.22);
+  border-color: rgba(63, 28, 22, 0.18);
+  box-shadow: 0 6px 16px -8px rgba(63, 28, 22, 0.22);
 }
 
 .dark .cupertino-hero-tile {
-  background-color: rgba(29, 27, 24, 0.56);
-  border: 1px solid rgba(245, 245, 244, 0.1);
+  background-color: rgba(34, 27, 25, 0.56);
+  border: 1px solid rgba(247, 242, 236, 0.1);
 }
 
 .dark .cupertino-hero-tile:hover {
   background-color: rgba(38, 34, 30, 0.92);
-  border-color: rgba(245, 245, 244, 0.22);
+  border-color: rgba(247, 242, 236, 0.22);
 }
 
 .dark .cupertino-hero-tile-active {
   background-color: rgba(38, 34, 30, 0.96);
-  border-color: rgba(245, 245, 244, 0.24);
+  border-color: rgba(247, 242, 236, 0.24);
   box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.5);
 }
 
 /* Soft ceramic card surface */
 .cupertino-card {
   background-color: #FFFFFF;
-  border: 1px solid rgba(28, 25, 23, 0.075);
+  border: 1px solid rgba(63, 28, 22, 0.075);
   box-shadow:
-    0 1px 2px rgba(28, 25, 23, 0.03),
-    0 10px 28px -18px rgba(28, 25, 23, 0.11);
+    0 1px 2px rgba(63, 28, 22, 0.03),
+    0 10px 28px -18px rgba(63, 28, 22, 0.11);
 }
 
 .dark .cupertino-card {
-  background-color: #1D1B18;
-  border: 1px solid rgba(245, 245, 244, 0.08);
+  background-color: #221B19;
+  border: 1px solid rgba(247, 242, 236, 0.08);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.25),
     0 14px 32px -18px rgba(0, 0, 0, 0.55);
@@ -189,20 +189,20 @@
 
 /* Frosted ceramic glass pill (header & mobile bottom dock) */
 .cupertino-glass {
-  background-color: rgba(250, 249, 246, 0.78);
+  background-color: rgba(248, 246, 241, 0.78);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  border: 1px solid rgba(63, 28, 22, 0.08);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 12px 32px -12px rgba(28, 25, 23, 0.14);
+    0 12px 32px -12px rgba(63, 28, 22, 0.14);
 }
 
 .dark .cupertino-glass {
-  background-color: rgba(29, 27, 24, 0.78);
+  background-color: rgba(34, 27, 25, 0.78);
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid rgba(245, 245, 244, 0.1);
+  border: 1px solid rgba(247, 242, 236, 0.1);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 16px 36px -12px rgba(0, 0, 0, 0.65);
@@ -233,47 +233,47 @@
 /* Highlight pulse when navigating from Recent Splits to a group expense row */
 @keyframes expenseHighlightPulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(217, 107, 82, 0.45);
-    background-color: rgba(253, 241, 236, 0.95);
-    border-color: rgba(217, 107, 82, 0.65);
+    box-shadow: 0 0 0 0 rgba(182, 62, 66, 0.45);
+    background-color: rgba(249, 235, 235, 0.95);
+    border-color: rgba(182, 62, 66, 0.65);
   }
   20% {
-    box-shadow: 0 0 0 4px rgba(217, 107, 82, 0.22);
-    background-color: rgba(253, 241, 236, 0.92);
-    border-color: rgba(217, 107, 82, 0.7);
+    box-shadow: 0 0 0 4px rgba(182, 62, 66, 0.22);
+    background-color: rgba(249, 235, 235, 0.92);
+    border-color: rgba(182, 62, 66, 0.7);
   }
   70% {
-    box-shadow: 0 0 0 2px rgba(217, 107, 82, 0.14);
-    background-color: rgba(253, 241, 236, 0.55);
-    border-color: rgba(217, 107, 82, 0.4);
+    box-shadow: 0 0 0 2px rgba(182, 62, 66, 0.14);
+    background-color: rgba(249, 235, 235, 0.55);
+    border-color: rgba(182, 62, 66, 0.4);
   }
   100% {
-    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.03), 0 10px 28px -18px rgba(28, 25, 23, 0.11);
+    box-shadow: 0 1px 2px rgba(63, 28, 22, 0.03), 0 10px 28px -18px rgba(63, 28, 22, 0.11);
     background-color: #FFFFFF;
-    border-color: rgba(28, 25, 23, 0.075);
+    border-color: rgba(63, 28, 22, 0.075);
   }
 }
 
 @keyframes expenseHighlightPulseDark {
   0% {
-    box-shadow: 0 0 0 0 rgba(240, 154, 132, 0.42);
-    background-color: rgba(217, 107, 82, 0.24);
-    border-color: rgba(240, 154, 132, 0.6);
+    box-shadow: 0 0 0 0 rgba(242, 160, 163, 0.42);
+    background-color: rgba(182, 62, 66, 0.24);
+    border-color: rgba(242, 160, 163, 0.6);
   }
   20% {
-    box-shadow: 0 0 0 4px rgba(240, 154, 132, 0.18);
-    background-color: rgba(217, 107, 82, 0.22);
-    border-color: rgba(240, 154, 132, 0.65);
+    box-shadow: 0 0 0 4px rgba(242, 160, 163, 0.18);
+    background-color: rgba(182, 62, 66, 0.22);
+    border-color: rgba(242, 160, 163, 0.65);
   }
   70% {
-    box-shadow: 0 0 0 2px rgba(240, 154, 132, 0.12);
-    background-color: rgba(217, 107, 82, 0.12);
-    border-color: rgba(240, 154, 132, 0.35);
+    box-shadow: 0 0 0 2px rgba(242, 160, 163, 0.12);
+    background-color: rgba(182, 62, 66, 0.12);
+    border-color: rgba(242, 160, 163, 0.35);
   }
   100% {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 32px -18px rgba(0, 0, 0, 0.55);
-    background-color: #1D1B18;
-    border-color: rgba(245, 245, 244, 0.08);
+    background-color: #221B19;
+    border-color: rgba(247, 242, 236, 0.08);
   }
 }
 
@@ -288,13 +288,13 @@
 @media (prefers-reduced-motion: reduce) {
   .expense-highlight-pulse {
     animation: none;
-    background-color: rgba(253, 241, 236, 0.85);
-    border-color: rgba(217, 107, 82, 0.55);
+    background-color: rgba(249, 235, 235, 0.85);
+    border-color: rgba(182, 62, 66, 0.55);
   }
   .dark .expense-highlight-pulse {
     animation: none;
-    background-color: rgba(217, 107, 82, 0.2);
-    border-color: rgba(240, 154, 132, 0.55);
+    background-color: rgba(182, 62, 66, 0.2);
+    border-color: rgba(242, 160, 163, 0.55);
   }
 }
 
@@ -362,18 +362,18 @@
 .home-bottom-fade {
   background: linear-gradient(
     to bottom,
-    rgba(250, 249, 246, 0) 0%,
-    rgba(250, 249, 246, 0.72) 55%,
-    rgba(250, 249, 246, 0.96) 100%
+    rgba(248, 246, 241, 0) 0%,
+    rgba(248, 246, 241, 0.72) 55%,
+    rgba(248, 246, 241, 0.96) 100%
   );
 }
 
 .dark .home-bottom-fade {
   background: linear-gradient(
     to bottom,
-    rgba(20, 19, 17, 0) 0%,
-    rgba(20, 19, 17, 0.72) 55%,
-    rgba(20, 19, 17, 0.96) 100%
+    rgba(23, 18, 17, 0) 0%,
+    rgba(23, 18, 17, 0.72) 55%,
+    rgba(23, 18, 17, 0.96) 100%
   );
 }
 

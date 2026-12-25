@@ -8,7 +8,8 @@ import {
   Settings as SettingsIcon,
   Users,
 } from 'lucide-react';
-import appIcon from './assets/app-icon.png';
+import brandLockup from './assets/brand-lockup.png';
+import { BrandLockup } from './components/BrandMark';
 import { auth } from './lib/firebase';
 import {
   deleteGroupExpense,
@@ -411,11 +412,11 @@ function ChopSteaksApp() {
           className="flex flex-col items-center gap-3.5"
         >
           <img
-            src={appIcon}
+            src={brandLockup}
             alt="ChopSteaks"
-            className="w-12 h-12 rounded-2xl shadow-md shadow-[#1C1917]/10 object-cover"
+            className="w-44 h-44 sm:w-48 sm:h-48 rounded-[28px] bg-[#F5F4F0] p-2 shadow-md shadow-[#3F1C16]/12 ring-1 ring-[#3F1C16]/10 dark:ring-white/15 object-contain"
           />
-          <Loader2 className="w-5 h-5 text-[#78716C] dark:text-[#A8A29E] animate-spin" />
+          <Loader2 className="w-5 h-5 text-[#846A63] dark:text-[#A9978E] animate-spin" />
         </motion.div>
       </div>
     );
@@ -428,8 +429,8 @@ function ChopSteaksApp() {
   if (!profile) {
     return (
       <div className="min-h-screen bg-cupertino-canvas flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#78716C] dark:text-[#A8A29E]">
-          <Loader2 className="w-5 h-5 text-[#D96B52] animate-spin" />
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#846A63] dark:text-[#A9978E]">
+          <Loader2 className="w-5 h-5 text-[#B63E42] animate-spin" />
           Syncing your ChopSteaks workspace...
         </div>
       </div>
@@ -472,30 +473,23 @@ function ChopSteaksApp() {
         : route.view;
 
   return (
-    <div className="min-h-screen bg-cupertino-canvas text-[#1C1917] dark:text-[#F5F5F4] flex flex-col">
+    <div className="min-h-screen bg-cupertino-canvas text-[#3F1C16] dark:text-[#F7F2EC] flex flex-col">
       {/* Cupertino Editorial Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#1C1917]/[0.06] dark:border-white/[0.07] bg-[#FAF9F6]/82 dark:bg-[#141311]/82 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[#3F1C16]/[0.06] dark:border-white/[0.07] bg-[#F8F6F1]/82 dark:bg-[#171211]/82 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-4">
           {/* Brand Lockup */}
           <button
             type="button"
             onClick={() => setRoute({ view: 'home' })}
-            className="inline-flex items-center gap-2.5 group cursor-pointer focus:outline-none justify-self-start"
+            className="inline-flex items-center group cursor-pointer focus:outline-none justify-self-start"
           >
-            <img
-              src={appIcon}
-              alt=""
-              className="w-8 h-8 rounded-xl shadow-sm shadow-[#1C1917]/10 object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-            <span className="font-display text-lg font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
-              ChopSteaks
-            </span>
+            <BrandLockup size="md" />
           </button>
 
           {/* Desktop Centered Apple Segmented Pill Nav */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06] justify-self-center"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#EFEBE4]/90 dark:bg-[#261E1B] border border-[#3F1C16]/[0.05] dark:border-white/[0.06] justify-self-center"
           >
             {navItems.map((item) => {
               const active = activeMainTab === item.id;
@@ -506,15 +500,15 @@ function ChopSteaksApp() {
                   onClick={() => setRoute({ view: item.id })}
                   className={`relative px-5 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'text-[#1C1917] dark:text-[#F5F5F4]'
-                      : 'text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
+                      ? 'text-[#3F1C16] dark:text-[#F7F2EC]'
+                      : 'text-[#846A63] dark:text-[#A9978E] hover:text-[#3F1C16] dark:hover:text-[#F7F2EC]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktop-nav-pill"
                       transition={APPLE_SPRING}
-                      className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_1px_4px_rgba(28,25,23,0.1)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]"
+                      className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#382C28] shadow-[0_1px_4px_rgba(63, 28, 22,0.1)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]"
                     />
                   )}
                   <span className="relative z-10">{item.label}</span>
@@ -530,7 +524,7 @@ function ChopSteaksApp() {
               whileTap={{ scale: 0.95 }}
               onClick={() => setRoute({ view: 'settings' })}
               aria-label="Open Settings"
-              className="rounded-full p-0.5 hover:ring-2 hover:ring-[#D96B52]/40 transition-all cursor-pointer shrink-0"
+              className="rounded-full p-0.5 hover:ring-2 hover:ring-[#B63E42]/40 transition-all cursor-pointer shrink-0"
             >
               <AvatarBadge
                 name={profile.displayName}
@@ -711,7 +705,7 @@ function ChopSteaksApp() {
             whileTap={{ scale: 0.95 }}
             transition={APPLE_SPRING}
             onClick={quickActionConfig.onClick}
-            className="fixed right-5 bottom-24 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display text-sm font-semibold shadow-[0_14px_32px_-10px_rgba(28,25,23,0.45)] cursor-pointer min-h-[48px]"
+            className="fixed right-5 bottom-24 md:bottom-7 md:right-7 z-30 inline-flex items-center gap-2 pl-4 pr-5 py-3 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] font-display text-sm font-semibold shadow-[0_14px_32px_-10px_rgba(63, 28, 22,0.45)] cursor-pointer min-h-[48px]"
           >
             <Plus className="w-4 h-4" />
             <span>{quickActionConfig.label}</span>
@@ -735,15 +729,15 @@ function ChopSteaksApp() {
                 onClick={() => setRoute({ view: item.id })}
                 className={`relative flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'text-[#1C1917] dark:text-[#F5F5F4]'
-                    : 'text-[#78716C] dark:text-[#A8A29E]'
+                    ? 'text-[#3F1C16] dark:text-[#F7F2EC]'
+                    : 'text-[#846A63] dark:text-[#A9978E]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="mobile-nav-pill"
                     transition={APPLE_SPRING}
-                    className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#322E29] shadow-[0_2px_8px_rgba(28,25,23,0.1)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                    className="absolute inset-0 rounded-full bg-[#FFFFFF] dark:bg-[#382C28] shadow-[0_2px_8px_rgba(63, 28, 22,0.1)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
                   />
                 )}
                 <Icon className="w-4 h-4 relative z-10 shrink-0" />
@@ -762,10 +756,10 @@ function ChopSteaksApp() {
       >
         {pendingDeleteSplit && (
           <>
-            <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+            <h2 className="font-display text-lg font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
               Delete &ldquo;{pendingDeleteSplit.title}&rdquo;?
             </h2>
-            <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-2 leading-relaxed">
+            <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-2 leading-relaxed">
               {pendingDeleteLinkedExpense
                 ? 'This permanently removes this receipt split and its linked expense from the group ledger.'
                 : 'This permanently removes this receipt split from your history.'}
@@ -774,14 +768,14 @@ function ChopSteaksApp() {
               <button
                 type="button"
                 onClick={() => setPendingDeleteSplit(null)}
-                className="py-2.5 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] transition-colors cursor-pointer"
+                className="py-2.5 rounded-full bg-[#EFEBE4] hover:bg-[#E5DFD6] dark:bg-[#302623] dark:hover:bg-[#3C2F2B] text-sm font-semibold text-[#3F1C16] dark:text-[#F7F2EC] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeleteSplit}
-                className="py-2.5 rounded-full bg-[#D96B52] hover:bg-[#C65A42] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="py-2.5 rounded-full bg-[#B63E42] hover:bg-[#9C3236] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 Delete
               </button>
@@ -798,7 +792,7 @@ function ChopSteaksApp() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -14, scale: 0.94 }}
             transition={APPLE_SPRING}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1C1917] dark:bg-[#F5F5F4] text-[#FAF9F6] dark:text-[#141311] text-xs font-semibold shadow-xl shadow-black/20 max-w-[90vw] truncate"
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#3F1C16] dark:bg-[#F7F2EC] text-[#F8F6F1] dark:text-[#171211] text-xs font-semibold shadow-xl shadow-black/20 max-w-[90vw] truncate"
           >
             {toast}
           </motion.div>

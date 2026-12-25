@@ -162,10 +162,10 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
   return (
     <div className="space-y-6 pb-28 md:pb-14">
       <header>
-        <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
+        <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#3F1C16] dark:text-[#F7F2EC]">
           Settings
         </h1>
-        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1">
+        <p className="text-xs text-[#846A63] dark:text-[#A9978E] mt-1">
           Account preferences synced across your devices
         </p>
       </header>
@@ -180,10 +180,10 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
             size="lg"
           />
           <div className="min-w-0">
-            <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+            <h2 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC] truncate">
               {profile.displayName}
             </h2>
-            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
+            <p className="text-xs text-[#846A63] dark:text-[#A9978E] truncate">
               {profile.email}
             </p>
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2D7A5E] dark:text-emerald-400 mt-1.5">
@@ -197,14 +197,14 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
       {/* Dark Theme Toggle Card */}
       <section className="cupertino-card rounded-[24px] p-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <span className="w-10 h-10 rounded-full bg-[#F1EFEA] dark:bg-[#2A2723] text-[#1C1917] dark:text-amber-300 flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-full bg-[#EFEBE4] dark:bg-[#302623] text-[#3F1C16] dark:text-amber-300 flex items-center justify-center shrink-0">
             {profile.darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
           </span>
           <div>
-            <h2 className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+            <h2 className="font-display text-sm font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
               Dark Appearance
             </h2>
-            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
+            <p className="text-xs text-[#846A63] dark:text-[#A9978E]">
               {profile.darkMode ? 'Warm obsidian ceramic dark mode' : 'Warm ceramic light appearance'}
             </p>
           </div>
@@ -218,7 +218,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
           disabled={togglingTheme}
           onClick={handleToggleDarkMode}
           className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-            profile.darkMode ? 'bg-[#D96B52]' : 'bg-[#D6D3CD] dark:bg-[#3A3631]'
+            profile.darkMode ? 'bg-[#B63E42]' : 'bg-[#D7CBC2] dark:bg-[#3A3631]'
           }`}
         >
           <motion.span
@@ -234,19 +234,19 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
       {/* Interac e-Transfer Card */}
       <section className="cupertino-card rounded-[24px] p-5 sm:p-6">
         <div className="flex items-start gap-3 mb-2">
-          <span className="w-9 h-9 rounded-full bg-[#FDF1EC] dark:bg-[#D96B52]/15 text-[#D96B52] dark:text-[#F09A84] flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-full bg-[#F9EBEB] dark:bg-[#B63E42]/15 text-[#B63E42] dark:text-[#F2A0A3] flex items-center justify-center shrink-0">
             <Mail className="w-4 h-4" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+              <h2 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                 Interac e-Transfer
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F1EFEA] dark:bg-[#25221E] text-[#57534E] dark:text-[#D6D3CD]">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFEBE4] dark:bg-[#2B221F] text-[#6C4D46] dark:text-[#D7CBC2]">
                 Optional
               </span>
             </div>
-            <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
+            <p className="text-xs text-[#846A63] dark:text-[#A9978E] mt-0.5">
               Help group members know where to send money when settling up with you.
             </p>
           </div>
@@ -256,7 +256,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
           <div>
             <label
               htmlFor="settings-etransfer-email"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+              className="block text-xs font-semibold text-[#6C4D46] dark:text-[#A9978E] mb-1.5"
             >
               e-Transfer Email Address
             </label>
@@ -268,20 +268,20 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               value={eTransferEmail}
               onChange={(e) => setETransferEmail(e.target.value)}
               placeholder="e.g., name@example.ca"
-              className={`w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 transition-shadow ${
+              className={`w-full rounded-2xl bg-[#F8F6F1] dark:bg-[#171211] border px-4 py-2.5 text-sm text-[#3F1C16] dark:text-[#F7F2EC] focus:outline-none focus:ring-2 transition-shadow ${
                 isETransferInvalid
-                  ? 'border-[#D96B52] ring-2 ring-[#D96B52]/20 focus:ring-[#D96B52]/25'
-                  : 'border-[#1C1917]/10 dark:border-white/10 focus:ring-[#1C1917]/20 dark:focus:ring-white/25'
+                  ? 'border-[#B63E42] ring-2 ring-[#B63E42]/20 focus:ring-[#B63E42]/25'
+                  : 'border-[#3F1C16]/10 dark:border-white/10 focus:ring-[#3F1C16]/20 dark:focus:ring-white/25'
               }`}
             />
             {isETransferInvalid && (
-              <p className="mt-1.5 text-xs font-medium text-[#D96B52]">
+              <p className="mt-1.5 text-xs font-medium text-[#B63E42]">
                 Enter a valid email address (or leave blank to remove).
               </p>
             )}
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-xs bg-[#F1EFEA]/80 dark:bg-[#25221E]/80 text-[#57534E] dark:text-[#D6D3CD] border border-[#1C1917]/[0.06] dark:border-white/[0.06]">
+          <div className="flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-xs bg-[#EFEBE4]/80 dark:bg-[#2B221F]/80 text-[#6C4D46] dark:text-[#D7CBC2] border border-[#3F1C16]/[0.06] dark:border-white/[0.06]">
             <ShieldCheck className="w-4 h-4 text-[#2D7A5E] dark:text-emerald-400 shrink-0 mt-0.5" />
             <span>
               Only visible to members in your shared groups. Leave blank or clear anytime.
@@ -293,7 +293,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               type="submit"
               whileTap={{ scale: 0.98 }}
               disabled={savingETransfer || isETransferInvalid}
-              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm transition-colors disabled:opacity-55 cursor-pointer min-h-[46px]"
+              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] text-sm font-semibold shadow-sm transition-colors disabled:opacity-55 cursor-pointer min-h-[46px]"
             >
               {savingETransfer ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -316,7 +316,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
                 whileTap={{ scale: 0.98 }}
                 disabled={savingETransfer}
                 onClick={handleClearETransfer}
-                className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-[#1C1917]/15 dark:border-white/15 hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 text-[#B8543B] dark:text-[#F09A84] text-sm font-semibold transition-colors disabled:opacity-55 cursor-pointer min-h-[46px]"
+                className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-[#3F1C16]/15 dark:border-white/15 hover:bg-[#F9EBEB] dark:hover:bg-[#B63E42]/15 text-[#9C3236] dark:text-[#F2A0A3] text-sm font-semibold transition-colors disabled:opacity-55 cursor-pointer min-h-[46px]"
               >
                 Clear
               </motion.button>
@@ -327,10 +327,10 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
 
       {/* Splitting Defaults Form */}
       <section className="cupertino-card rounded-[24px] p-5 sm:p-6">
-        <h2 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4] mb-1">
+        <h2 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC] mb-1">
           Splitting Defaults
         </h2>
-        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mb-5">
+        <p className="text-xs text-[#846A63] dark:text-[#A9978E] mb-5">
           Applied automatically whenever you start a new Quick Split or Group.
         </p>
 
@@ -338,7 +338,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
           <div>
             <label
               htmlFor="settings-bill-name"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+              className="block text-xs font-semibold text-[#6C4D46] dark:text-[#A9978E] mb-1.5"
             >
               Display Name on Bills
             </label>
@@ -348,14 +348,14 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               maxLength={60}
               value={billName}
               onChange={(e) => setBillName(e.target.value)}
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 transition-shadow"
+              className="w-full rounded-2xl bg-[#F8F6F1] dark:bg-[#171211] border border-[#3F1C16]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#3F1C16] dark:text-[#F7F2EC] focus:outline-none focus:ring-2 focus:ring-[#3F1C16]/20 dark:focus:ring-white/25 transition-shadow"
             />
           </div>
 
           <div>
             <label
               htmlFor="settings-currency"
-              className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5"
+              className="block text-xs font-semibold text-[#6C4D46] dark:text-[#A9978E] mb-1.5"
             >
               Default Currency
             </label>
@@ -363,7 +363,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               id="settings-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencySymbol)}
-              className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-[#141311] border border-[#1C1917]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#1C1917]/20 dark:focus:ring-white/25 transition-shadow"
+              className="w-full rounded-2xl bg-[#F8F6F1] dark:bg-[#171211] border border-[#3F1C16]/10 dark:border-white/10 px-4 py-2.5 text-sm text-[#3F1C16] dark:text-[#F7F2EC] focus:outline-none focus:ring-2 focus:ring-[#3F1C16]/20 dark:focus:ring-white/25 transition-shadow"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.symbol} value={c.symbol}>
@@ -374,7 +374,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
           </div>
 
           <div>
-            <span className="block text-xs font-semibold text-[#57534E] dark:text-[#A8A29E] mb-1.5">
+            <span className="block text-xs font-semibold text-[#6C4D46] dark:text-[#A9978E] mb-1.5">
               Default Tip Percentage
             </span>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -391,8 +391,8 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
                     }}
                     className={`font-money py-2.5 rounded-full text-xs font-bold border transition-colors cursor-pointer min-h-[42px] ${
                       active
-                        ? 'bg-[#1C1917] dark:bg-[#F5F5F4] text-[#FAF9F6] dark:text-[#141311] border-[#1C1917] dark:border-[#F5F5F4] shadow-sm'
-                        : 'bg-[#FAF9F6] dark:bg-[#141311] text-[#57534E] dark:text-[#D6D3CD] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25 dark:hover:border-white/25'
+                        ? 'bg-[#3F1C16] dark:bg-[#F7F2EC] text-[#F8F6F1] dark:text-[#171211] border-[#3F1C16] dark:border-[#F7F2EC] shadow-sm'
+                        : 'bg-[#F8F6F1] dark:bg-[#171211] text-[#6C4D46] dark:text-[#D7CBC2] border-[#3F1C16]/10 dark:border-white/10 hover:border-[#3F1C16]/25 dark:hover:border-white/25'
                     }`}
                   >
                     {pct}%
@@ -402,10 +402,10 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               <div
                 className={`relative flex items-center rounded-full border min-h-[42px] px-2.5 transition-all ${
                   isCustomTipInvalid
-                    ? 'border-[#D96B52] ring-2 ring-[#D96B52]/20 bg-[#FAF9F6] dark:bg-[#141311] text-[#1C1917] dark:text-[#F5F5F4]'
+                    ? 'border-[#B63E42] ring-2 ring-[#B63E42]/20 bg-[#F8F6F1] dark:bg-[#171211] text-[#3F1C16] dark:text-[#F7F2EC]'
                     : customTipInput !== ''
-                      ? 'border-[#1C1917] dark:border-[#F5F5F4] ring-2 ring-[#1C1917]/15 dark:ring-white/20 bg-[#F1EFEA] dark:bg-[#25221E] text-[#1C1917] dark:text-[#F5F5F4]'
-                      : 'bg-[#FAF9F6] dark:bg-[#141311] text-[#57534E] dark:text-[#D6D3CD] border-[#1C1917]/10 dark:border-white/10 hover:border-[#1C1917]/25 dark:hover:border-white/25'
+                      ? 'border-[#3F1C16] dark:border-[#F7F2EC] ring-2 ring-[#3F1C16]/15 dark:ring-white/20 bg-[#EFEBE4] dark:bg-[#2B221F] text-[#3F1C16] dark:text-[#F7F2EC]'
+                      : 'bg-[#F8F6F1] dark:bg-[#171211] text-[#6C4D46] dark:text-[#D7CBC2] border-[#3F1C16]/10 dark:border-white/10 hover:border-[#3F1C16]/25 dark:hover:border-white/25'
                 }`}
               >
                 <input
@@ -438,7 +438,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
               </div>
             </div>
             {isCustomTipInvalid && (
-              <p className="mt-1.5 text-xs font-medium text-[#D96B52]">
+              <p className="mt-1.5 text-xs font-medium text-[#B63E42]">
                 Enter a percentage between 0% and 100%
               </p>
             )}
@@ -448,7 +448,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
             type="submit"
             whileTap={{ scale: 0.98 }}
             disabled={savingDefaults}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] text-sm font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer min-h-[48px]"
           >
             {savingDefaults ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -467,7 +467,7 @@ export function SettingsScreen({ profile, groups, onToast }: SettingsScreenProps
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={handleSignOut}
-        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full cupertino-card hover:bg-[#FDF1EC] dark:hover:bg-[#D96B52]/15 hover:border-[#D96B52]/30 text-[#B8543B] dark:text-[#F09A84] font-semibold text-sm transition-colors cursor-pointer min-h-[50px]"
+        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full cupertino-card hover:bg-[#F9EBEB] dark:hover:bg-[#B63E42]/15 hover:border-[#B63E42]/30 text-[#9C3236] dark:text-[#F2A0A3] font-semibold text-sm transition-colors cursor-pointer min-h-[50px]"
       >
         <LogOut className="w-4 h-4" />
         Sign Out

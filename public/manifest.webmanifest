@@ -1,11 +1,11 @@
 {
   "name": "ChopSteaks",
   "short_name": "ChopSteaks",
-  "description": "Split receipts in seconds. Keep group trips fair to the cent.",
+  "description": "Split the bill, share the meal. Split receipts in seconds and keep group trips fair to the cent.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F3FBF7",
-  "theme_color": "#059669",
+  "background_color": "#F8F6F1",
+  "theme_color": "#3F1C16",
   "icons": [
     {
       "src": "./icon-192.png",
