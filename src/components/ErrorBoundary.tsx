@@ -40,19 +40,19 @@ export class ErrorBoundary extends React.Component<
       return (
         <div className="min-h-screen bg-cupertino-canvas flex items-center justify-center p-6">
           <div className="w-full max-w-md cupertino-card rounded-[28px] p-7 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/20 text-[#D96B52] flex items-center justify-center mb-4">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#F9EBEB] dark:bg-[#B63E42]/20 text-[#B63E42] flex items-center justify-center mb-4">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h1 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F5F5F4] mb-2">
+            <h1 className="font-display text-xl font-bold text-[#3F1C16] dark:text-[#F7F2EC] mb-2">
               Something went wrong
             </h1>
-            <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mb-6 break-words">
+            <p className="text-sm text-[#846A63] dark:text-[#A9978E] mb-6 break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] text-sm font-semibold transition-all active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] text-sm font-semibold transition-all active:scale-[0.97] cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               Reload ChopSteaks

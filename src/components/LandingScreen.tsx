@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
 import appIcon from '../assets/app-icon.png';
+import { BrandLockup } from './BrandMark';
 import {
   APPLE_EASE,
   APPLE_SPRING,
@@ -49,13 +50,13 @@ export function LandingScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-cupertino-canvas text-[#1C1917] dark:text-[#F5F5F4] relative overflow-x-clip flex flex-col">
+    <div className="min-h-screen bg-cupertino-canvas text-[#3F1C16] dark:text-[#F7F2EC] relative overflow-x-clip flex flex-col">
       {/* Subtle warm editorial ambient orbs */}
       <motion.div
         aria-hidden="true"
         animate={{ scale: [1, 1.06, 1], opacity: [0.5, 0.68, 0.5] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[420px] rounded-full bg-[#FAD2C2]/45 dark:bg-[#D96B52]/15 blur-3xl"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[420px] rounded-full bg-[#F0C6C7]/45 dark:bg-[#B63E42]/15 blur-3xl"
       />
       <motion.div
         aria-hidden="true"
@@ -65,41 +66,34 @@ export function LandingScreen() {
       />
 
       {/* Sticky Frosted Ceramic Navigation */}
-      <header className="sticky top-0 z-30 border-b border-[#1C1917]/[0.06] dark:border-white/[0.07] bg-[#FAF9F6]/82 dark:bg-[#141311]/82 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[#3F1C16]/[0.06] dark:border-white/[0.07] bg-[#F8F6F1]/82 dark:bg-[#171211]/82 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 grid grid-cols-2 md:grid-cols-3 items-center gap-4">
           <a
             href="#top"
-            className="inline-flex items-center gap-2.5 group justify-self-start focus:outline-none"
+            className="inline-flex items-center group justify-self-start focus:outline-none"
           >
-            <img
-              src={appIcon}
-              alt="ChopSteaks"
-              className="w-8 h-8 rounded-xl shadow-sm shadow-[#1C1917]/10 object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-            <span className="font-display text-lg font-bold tracking-tight text-[#1C1917] dark:text-[#F5F5F4]">
-              ChopSteaks
-            </span>
+            <BrandLockup size="md" />
           </a>
 
           <nav
             aria-label="Landing Navigation"
-            className="hidden md:flex items-center justify-self-center gap-1 p-1 rounded-full bg-[#EFECE6]/90 dark:bg-[#221F1B] border border-[#1C1917]/[0.05] dark:border-white/[0.06]"
+            className="hidden md:flex items-center justify-self-center gap-1 p-1 rounded-full bg-[#EFEBE4]/90 dark:bg-[#261E1B] border border-[#3F1C16]/[0.05] dark:border-white/[0.06]"
           >
             <a
               href="#features"
-              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] transition-colors"
+              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#846A63] dark:text-[#A9978E] hover:text-[#3F1C16] dark:hover:text-[#F7F2EC] transition-colors"
             >
               Features
             </a>
             <a
               href="#how-it-works"
-              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] transition-colors"
+              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#846A63] dark:text-[#A9978E] hover:text-[#3F1C16] dark:hover:text-[#F7F2EC] transition-colors"
             >
               How it works
             </a>
             <a
               href="#groups"
-              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] transition-colors"
+              className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#846A63] dark:text-[#A9978E] hover:text-[#3F1C16] dark:hover:text-[#F7F2EC] transition-colors"
             >
               Groups
             </a>
@@ -109,7 +103,7 @@ export function LandingScreen() {
             <button
               type="button"
               onClick={openSignIn}
-              className="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold text-[#57534E] dark:text-[#D6D3CD] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold text-[#6C4D46] dark:text-[#D7CBC2] hover:text-[#3F1C16] dark:hover:text-[#F7F2EC] transition-colors cursor-pointer"
             >
               Sign in
             </button>
@@ -119,7 +113,7 @@ export function LandingScreen() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               transition={APPLE_SPRING}
-              className="px-4 sm:px-5 py-2 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-12px_rgba(28,25,23,0.45)] transition-colors cursor-pointer"
+              className="px-4 sm:px-5 py-2 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] font-display text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-12px_rgba(63, 28, 22,0.45)] transition-colors cursor-pointer"
             >
               Get Started
             </motion.button>
@@ -135,17 +129,17 @@ export function LandingScreen() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: APPLE_EASE }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-6 bg-[#FDF1EC] dark:bg-[#D96B52]/15 text-[#B8543B] dark:text-[#F09A84] border border-[#D96B52]/25"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-6 bg-[#F9EBEB] dark:bg-[#B63E42]/15 text-[#9C3236] dark:text-[#F2A0A3] border border-[#B63E42]/25"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#D96B52]" />
-            AI Receipt Scanner · Zero Penny Drift
+            <span className="w-1.5 h-1.5 rounded-full bg-[#B63E42]" />
+            Split the Bill · Share the Meal
           </motion.div>
 
           <motion.h1
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.06, ease: APPLE_EASE }}
-            className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#1C1917] dark:text-[#F5F5F4] leading-[1.06] max-w-2xl mx-auto text-balance"
+            className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3F1C16] dark:text-[#F7F2EC] leading-[1.06] max-w-2xl mx-auto text-balance"
           >
             Split receipts in seconds, not spreadsheets.
           </motion.h1>
@@ -154,7 +148,7 @@ export function LandingScreen() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.12, ease: APPLE_EASE }}
-            className="mt-5 text-base sm:text-lg text-[#78716C] dark:text-[#A8A29E] max-w-xl mx-auto leading-relaxed"
+            className="mt-5 text-base sm:text-lg text-[#846A63] dark:text-[#A9978E] max-w-xl mx-auto leading-relaxed"
           >
             Snap a dinner receipt, tap who had what, and let ChopSteaks allocate tax, tip, and group trip balances to the exact cent.
           </motion.p>
@@ -171,13 +165,13 @@ export function LandingScreen() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               transition={APPLE_SPRING}
-              className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display font-semibold text-base shadow-[0_14px_32px_-12px_rgba(28,25,23,0.38)] dark:shadow-black/45 transition-colors cursor-pointer min-h-[52px]"
+              className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] font-display font-semibold text-base shadow-[0_14px_32px_-12px_rgba(63, 28, 22,0.38)] dark:shadow-black/45 transition-colors cursor-pointer min-h-[52px]"
             >
               <span>Start Splitting Free</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </motion.button>
 
-            <p className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
+            <p className="text-xs font-medium text-[#846A63] dark:text-[#A9978E]">
               Free forever · No app store download required · Syncs desktop &amp; mobile
             </p>
           </motion.div>
@@ -187,7 +181,7 @@ export function LandingScreen() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.24, ease: APPLE_EASE }}
-            className="mt-11 cupertino-hero-mesh rounded-[32px] border border-[#1C1917]/[0.06] dark:border-white/[0.1] p-5 sm:p-8 text-left"
+            className="mt-11 cupertino-hero-mesh rounded-[32px] border border-[#3F1C16]/[0.06] dark:border-white/[0.1] p-5 sm:p-8 text-left"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
               {/* Left: Split Summary & Exact Math Badge */}
@@ -195,31 +189,31 @@ export function LandingScreen() {
                 <div className="cupertino-card rounded-[24px] p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#78716C] dark:text-[#A8A29E]">
+                      <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#846A63] dark:text-[#A9978E]">
                         Friday Steakhouse
                       </p>
-                      <div className="font-money text-3xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAF9F6] mt-1">
+                      <div className="font-money text-3xl font-bold tracking-tight text-[#3F1C16] dark:text-[#F8F6F1] mt-1">
                         $179.40
                       </div>
-                      <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1.5">
+                      <p className="text-xs text-[#846A63] dark:text-[#A9978E] mt-1.5">
                         4 people · Tax 12% · Tip 18%
                       </p>
                     </div>
                     <SettlementRing percentage={75} label="settled" size={76} strokeWidth={6} />
                   </div>
 
-                  <div className="mt-4 pt-3.5 border-t border-[#1C1917]/[0.07] dark:border-white/[0.08] flex items-center justify-between text-xs">
+                  <div className="mt-4 pt-3.5 border-t border-[#3F1C16]/[0.07] dark:border-white/[0.08] flex items-center justify-between text-xs">
                     <div className="flex items-center -space-x-1.5">
-                      <span className="w-6 h-6 rounded-full bg-[#F8EAE3] text-[#B8543B] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] text-[10px]">
+                      <span className="w-6 h-6 rounded-full bg-[#F6E2E2] text-[#9C3236] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#221B19] text-[10px]">
                         A
                       </span>
-                      <span className="w-6 h-6 rounded-full bg-[#E9F1EC] text-[#2D7A5E] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] text-[10px]">
+                      <span className="w-6 h-6 rounded-full bg-[#E9F1EC] text-[#2D7A5E] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#221B19] text-[10px]">
                         M
                       </span>
-                      <span className="w-6 h-6 rounded-full bg-[#F6EFE2] text-[#A67128] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] text-[10px]">
+                      <span className="w-6 h-6 rounded-full bg-[#F6EFE2] text-[#A67128] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#221B19] text-[10px]">
                         S
                       </span>
-                      <span className="w-6 h-6 rounded-full bg-[#EFECE6] text-[#57534E] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#1D1B18] text-[10px]">
+                      <span className="w-6 h-6 rounded-full bg-[#EFEBE4] text-[#6C4D46] font-bold inline-flex items-center justify-center ring-2 ring-[#FFFFFF] dark:ring-[#221B19] text-[10px]">
                         J
                       </span>
                     </div>
@@ -235,10 +229,10 @@ export function LandingScreen() {
                       <Check className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                      <p className="text-xs font-semibold text-[#3F1C16] dark:text-[#F7F2EC] truncate">
                         Exact cent allocation
                       </p>
-                      <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
+                      <p className="text-xs text-[#846A63] dark:text-[#A9978E] truncate">
                         Largest-remainder rounding
                       </p>
                     </div>
@@ -251,26 +245,26 @@ export function LandingScreen() {
 
               {/* Right: Scanned Line Items Card */}
               <div className="md:col-span-7 cupertino-card rounded-[24px] p-5">
-                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1C1917]/[0.07] dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#3F1C16]/[0.07] dark:border-white/[0.08]">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#2D7A5E]" />
-                    <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                    <span className="font-display text-sm font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                       Scanned Line Items
                     </span>
                   </div>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]">
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F6E2E2] dark:bg-[#B63E42]/20 text-[#9C3236] dark:text-[#F2A0A3]">
                     Gemini Vision
                   </span>
                 </div>
 
-                <div className="divide-y divide-[#1C1917]/[0.06] dark:divide-white/[0.07] text-sm">
+                <div className="divide-y divide-[#3F1C16]/[0.06] dark:divide-white/[0.07] text-sm">
                   <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                      <p className="font-medium text-[#3F1C16] dark:text-[#F7F2EC] truncate">
                         Dry-Aged Ribeye 16oz
                       </p>
                       <div className="flex flex-wrap gap-1.5 mt-1">
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F6E2E2] dark:bg-[#B63E42]/20 text-[#9C3236] dark:text-[#F2A0A3]">
                           Alan
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300">
@@ -278,50 +272,50 @@ export function LandingScreen() {
                         </span>
                       </div>
                     </div>
-                    <span className="font-money font-semibold text-[#1C1917] dark:text-[#F5F5F4] shrink-0">
+                    <span className="font-money font-semibold text-[#3F1C16] dark:text-[#F7F2EC] shrink-0">
                       $84.00
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                      <p className="font-medium text-[#3F1C16] dark:text-[#F7F2EC] truncate">
                         Truffle Fries (Shared)
                       </p>
                       <div className="flex flex-wrap gap-1.5 mt-1">
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F1EFEA] dark:bg-[#2A2723] text-[#57534E] dark:text-[#D6D3CD]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#EFEBE4] dark:bg-[#302623] text-[#6C4D46] dark:text-[#D7CBC2]">
                           Everyone (4)
                         </span>
                       </div>
                     </div>
-                    <span className="font-money font-semibold text-[#1C1917] dark:text-[#F5F5F4] shrink-0">
+                    <span className="font-money font-semibold text-[#3F1C16] dark:text-[#F7F2EC] shrink-0">
                       $18.00
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
+                      <p className="font-medium text-[#3F1C16] dark:text-[#F7F2EC] truncate">
                         Smoked Old Fashioned × 2
                       </p>
                       <div className="flex flex-wrap gap-1.5 mt-1">
                         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F6EFE2] dark:bg-amber-950/60 text-[#A67128] dark:text-amber-300">
                           Sam
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#EFECE6] dark:bg-[#2C2924] text-[#57534E] dark:text-[#D6D3CD]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#EFEBE4] dark:bg-[#322724] text-[#6C4D46] dark:text-[#D7CBC2]">
                           Jordan
                         </span>
                       </div>
                     </div>
-                    <span className="font-money font-semibold text-[#1C1917] dark:text-[#F5F5F4] shrink-0">
+                    <span className="font-money font-semibold text-[#3F1C16] dark:text-[#F7F2EC] shrink-0">
                       $36.00
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-[#1C1917]/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
+                <div className="mt-4 pt-3 border-t border-[#3F1C16]/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-2 text-xs text-[#846A63] dark:text-[#A9978E]">
                   <span>Tax ($16.56) + Tip ($24.84) split proportionally</span>
-                  <span className="font-money font-bold text-sm text-[#1C1917] dark:text-[#FAF9F6] shrink-0">
+                  <span className="font-money font-bold text-sm text-[#3F1C16] dark:text-[#F8F6F1] shrink-0">
                     $179.40
                   </span>
                 </div>
@@ -333,10 +327,10 @@ export function LandingScreen() {
         {/* Editorial Bento Features Grid */}
         <section id="features" className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 scroll-mt-20">
           <div className="text-center max-w-xl mx-auto mb-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#D96B52]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B63E42]">
               Built for real dinners &amp; trips
             </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#1C1917] dark:text-[#F5F5F4] mt-2">
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#3F1C16] dark:text-[#F7F2EC] mt-2">
               Everything fair, nothing awkward.
             </h2>
           </div>
@@ -345,23 +339,23 @@ export function LandingScreen() {
             {/* Bento 1: AI Receipt Scanner */}
             <div className="md:col-span-7 cupertino-card rounded-[28px] p-6 sm:p-7 flex flex-col justify-between">
               <div>
-                <span className="w-10 h-10 rounded-full bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84] inline-flex items-center justify-center mb-4">
+                <span className="w-10 h-10 rounded-full bg-[#F6E2E2] dark:bg-[#B63E42]/20 text-[#9C3236] dark:text-[#F2A0A3] inline-flex items-center justify-center mb-4">
                   <ScanLine className="w-5 h-5" />
                 </span>
-                <h3 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                <h3 className="font-display text-xl font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                   AI Receipt Scanner
                 </h3>
-                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1.5 leading-relaxed max-w-md">
+                <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-1.5 leading-relaxed max-w-md">
                   Drop a photo from your phone. Gemini extracts merchant, currency, dishes, discounts, tax, and tip — with automatic verification if subtotals don&apos;t add up.
                 </p>
               </div>
 
-              <div className="mt-6 relative overflow-hidden rounded-2xl p-4 bg-[#F1EFEA] dark:bg-[#25221E] border border-[#1C1917]/[0.06] dark:border-white/[0.07]">
+              <div className="mt-6 relative overflow-hidden rounded-2xl p-4 bg-[#EFEBE4] dark:bg-[#2B221F] border border-[#3F1C16]/[0.06] dark:border-white/[0.07]">
                 <div
                   aria-hidden="true"
-                  className="animate-scan-beam pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-transparent via-[#D96B52]/25 to-transparent border-b border-[#D96B52]/60"
+                  className="animate-scan-beam pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-transparent via-[#B63E42]/25 to-transparent border-b border-[#B63E42]/60"
                 />
-                <div className="font-money text-xs space-y-1.5 text-[#57534E] dark:text-[#D6D3CD]">
+                <div className="font-money text-xs space-y-1.5 text-[#6C4D46] dark:text-[#D7CBC2]">
                   <div className="flex justify-between gap-2">
                     <span>WAGYU TARTARE</span>
                     <span>$26.00</span>
@@ -374,7 +368,7 @@ export function LandingScreen() {
                     <span>YUZU SPRITZ × 2</span>
                     <span>$32.00</span>
                   </div>
-                  <div className="flex justify-between gap-2 pt-2 border-t border-[#1C1917]/[0.08] dark:border-white/[0.09] font-bold text-[#1C1917] dark:text-[#FAF9F6]">
+                  <div className="flex justify-between gap-2 pt-2 border-t border-[#3F1C16]/[0.08] dark:border-white/[0.09] font-bold text-[#3F1C16] dark:text-[#F8F6F1]">
                     <span>DETECTED TOTAL</span>
                     <span>$94.18</span>
                   </div>
@@ -391,23 +385,23 @@ export function LandingScreen() {
                 <span className="w-10 h-10 rounded-full bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300 inline-flex items-center justify-center mb-4">
                   <ArrowLeftRight className="w-5 h-5" />
                 </span>
-                <h3 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                <h3 className="font-display text-xl font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                   Fewest-Transfer Settle-Up
                 </h3>
-                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1.5 leading-relaxed">
+                <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-1.5 leading-relaxed">
                   Share an invite code for weekend trips. ChopSteaks simplifies group debts into the minimum number of transfers.
                 </p>
               </div>
 
               <div className="mt-6 space-y-2.5">
-                <div className="rounded-2xl px-3.5 py-3 flex items-center justify-between text-xs bg-[#F1EFEA] dark:bg-[#25221E] border border-[#1C1917]/[0.06] dark:border-white/[0.07]">
-                  <span className="font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+                <div className="rounded-2xl px-3.5 py-3 flex items-center justify-between text-xs bg-[#EFEBE4] dark:bg-[#2B221F] border border-[#3F1C16]/[0.06] dark:border-white/[0.07]">
+                  <span className="font-semibold text-[#3F1C16] dark:text-[#F7F2EC]">
                     Sam → Alan
                   </span>
-                  <span className="font-money font-bold text-[#D96B52]">$42.15</span>
+                  <span className="font-money font-bold text-[#B63E42]">$42.15</span>
                 </div>
-                <div className="rounded-2xl px-3.5 py-3 flex items-center justify-between text-xs bg-[#F1EFEA] dark:bg-[#25221E] border border-[#1C1917]/[0.06] dark:border-white/[0.07]">
-                  <span className="font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+                <div className="rounded-2xl px-3.5 py-3 flex items-center justify-between text-xs bg-[#EFEBE4] dark:bg-[#2B221F] border border-[#3F1C16]/[0.06] dark:border-white/[0.07]">
+                  <span className="font-semibold text-[#3F1C16] dark:text-[#F7F2EC]">
                     Jordan → Maya
                   </span>
                   <span className="font-money font-bold text-[#2D7A5E] dark:text-emerald-300">
@@ -424,10 +418,10 @@ export function LandingScreen() {
                   <Sparkles className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                  <h3 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                     Proportional Tax &amp; Tip
                   </h3>
-                  <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1 leading-relaxed">
+                  <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-1 leading-relaxed">
                     The person who ordered a salad shouldn&apos;t subsidize the steak. Tax, tip, and discounts scale fairly with each person&apos;s subtotal.
                   </p>
                 </div>
@@ -441,10 +435,10 @@ export function LandingScreen() {
                   <Lock className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                  <h3 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                     Private &amp; Instant Sync
                   </h3>
-                  <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1 leading-relaxed">
+                  <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-1 leading-relaxed">
                     Owner-scoped cloud sync with Google Sign-In. No ads, no subscription tiers, no selling your receipt history.
                   </p>
                 </div>
@@ -456,22 +450,22 @@ export function LandingScreen() {
         {/* How It Works */}
         <section id="how-it-works" className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 scroll-mt-20">
           <div className="cupertino-card rounded-[30px] p-6 sm:p-9">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#D96B52]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B63E42]">
               How it works
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917] dark:text-[#F5F5F4] mt-1.5 mb-7">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3F1C16] dark:text-[#F7F2EC] mt-1.5 mb-7">
               From paper receipt to settled in three taps.
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <span className="font-money text-xs font-bold px-2.5 py-1 rounded-full inline-block bg-[#F8EAE3] dark:bg-[#D96B52]/20 text-[#B8543B] dark:text-[#F09A84]">
+                <span className="font-money text-xs font-bold px-2.5 py-1 rounded-full inline-block bg-[#F6E2E2] dark:bg-[#B63E42]/20 text-[#9C3236] dark:text-[#F2A0A3]">
                   01
                 </span>
-                <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                <h3 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                   Snap or upload
                 </h3>
-                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] leading-relaxed">
+                <p className="text-sm text-[#846A63] dark:text-[#A9978E] leading-relaxed">
                   Take a photo of the bill. Our AI scanner reads every dish, discount, tax line, and tip automatically.
                 </p>
               </div>
@@ -480,10 +474,10 @@ export function LandingScreen() {
                 <span className="font-money text-xs font-bold px-2.5 py-1 rounded-full inline-block bg-[#E9F1EC] dark:bg-emerald-950/60 text-[#2D7A5E] dark:text-emerald-300">
                   02
                 </span>
-                <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                <h3 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                   Tap who had what
                 </h3>
-                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] leading-relaxed">
+                <p className="text-sm text-[#846A63] dark:text-[#A9978E] leading-relaxed">
                   Assign shared appetizers or individual mains in seconds. Tax and tip scale proportionally to the cent.
                 </p>
               </div>
@@ -492,10 +486,10 @@ export function LandingScreen() {
                 <span className="font-money text-xs font-bold px-2.5 py-1 rounded-full inline-block bg-[#F6EFE2] dark:bg-amber-950/60 text-[#A67128] dark:text-amber-300">
                   03
                 </span>
-                <h3 className="font-display text-base font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+                <h3 className="font-display text-base font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
                   Settle with your group
                 </h3>
-                <p className="text-sm text-[#78716C] dark:text-[#A8A29E] leading-relaxed">
+                <p className="text-sm text-[#846A63] dark:text-[#A9978E] leading-relaxed">
                   Save to your history or post directly to a shared trip group to minimize transfers at the end of the trip.
                 </p>
               </div>
@@ -505,11 +499,11 @@ export function LandingScreen() {
 
         {/* Bottom Warm Ceramic CTA Banner */}
         <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-20">
-          <div className="cupertino-hero-mesh rounded-[32px] border border-[#1C1917]/[0.06] dark:border-white/[0.1] p-8 sm:p-12 text-center">
-            <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1C1917] dark:text-[#FAF9F6]">
+          <div className="cupertino-hero-mesh rounded-[32px] border border-[#3F1C16]/[0.06] dark:border-white/[0.1] p-8 sm:p-12 text-center">
+            <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#3F1C16] dark:text-[#F8F6F1]">
               Ready for your next dinner out?
             </h2>
-            <p className="mt-3 text-sm sm:text-base text-[#57534E] dark:text-[#D6D3CD]/85 max-w-md mx-auto">
+            <p className="mt-3 text-sm sm:text-base text-[#6C4D46] dark:text-[#D7CBC2]/85 max-w-md mx-auto">
               Sign in with Google in one tap and keep your splits synced across phone and desktop.
             </p>
             <motion.button
@@ -518,7 +512,7 @@ export function LandingScreen() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               transition={APPLE_SPRING}
-              className="mt-7 inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-display font-semibold text-sm sm:text-base shadow-[0_14px_32px_-12px_rgba(28,25,23,0.38)] transition-colors cursor-pointer min-h-[50px]"
+              className="mt-7 inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] font-display font-semibold text-sm sm:text-base shadow-[0_14px_32px_-12px_rgba(63, 28, 22,0.38)] transition-colors cursor-pointer min-h-[50px]"
             >
               <span>Open ChopSteaks</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -528,19 +522,10 @@ export function LandingScreen() {
       </main>
 
       {/* Minimal Editorial Footer */}
-      <footer className="relative z-10 border-t border-[#1C1917]/[0.07] dark:border-white/[0.08] py-8 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#78716C] dark:text-[#A8A29E]">
-          <div className="inline-flex items-center gap-2">
-            <img
-              src={appIcon}
-              alt=""
-              className="w-5 h-5 rounded-md object-cover"
-            />
-            <span className="font-display font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
-              ChopSteaks
-            </span>
-          </div>
-          <span>Split receipts in seconds · Keep group trips fair to the cent.</span>
+      <footer className="relative z-10 border-t border-[#3F1C16]/[0.07] dark:border-white/[0.08] py-8 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#846A63] dark:text-[#A9978E]">
+          <BrandLockup size="sm" />
+          <span>Split the bill · Share the meal · Keep group trips fair to the cent.</span>
         </div>
       </footer>
 
@@ -552,7 +537,7 @@ export function LandingScreen() {
             onClick={closeSignIn}
             disabled={signingIn}
             aria-label="Close sign in"
-            className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-[#F1EFEA] hover:bg-[#E7E3DC] dark:bg-[#2A2723] dark:hover:bg-[#34302B] text-[#78716C] dark:text-[#A8A29E] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+            className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-[#EFEBE4] hover:bg-[#E5DFD6] dark:bg-[#302623] dark:hover:bg-[#3C2F2B] text-[#846A63] dark:text-[#A9978E] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -560,13 +545,13 @@ export function LandingScreen() {
           <img
             src={appIcon}
             alt="ChopSteaks"
-            className="w-12 h-12 rounded-2xl mx-auto mb-4 shadow-md shadow-[#1C1917]/15 object-cover"
+            className="w-14 h-14 rounded-2xl bg-[#F5F4F0] ring-1 ring-[#3F1C16]/10 dark:ring-white/15 mx-auto mb-4 shadow-md shadow-[#3F1C16]/15 object-cover"
           />
 
-          <h2 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F5F5F4]">
+          <h2 className="font-display text-xl font-bold text-[#3F1C16] dark:text-[#F7F2EC]">
             Sign in to ChopSteaks
           </h2>
-          <p className="text-sm text-[#78716C] dark:text-[#A8A29E] mt-1.5 leading-relaxed">
+          <p className="text-sm text-[#846A63] dark:text-[#A9978E] mt-1.5 leading-relaxed">
             Sync your receipt splits and shared trip groups across desktop and mobile.
           </p>
 
@@ -577,7 +562,7 @@ export function LandingScreen() {
             whileHover={{ scale: 1.015 }}
             whileTap={{ scale: 0.97 }}
             transition={APPLE_SPRING}
-            className="mt-6 w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-full bg-[#1C1917] hover:bg-[#292524] dark:bg-[#F5F5F4] dark:hover:bg-white text-[#FAF9F6] dark:text-[#141311] font-semibold text-sm sm:text-base shadow-[0_14px_32px_-12px_rgba(28,25,23,0.35)] dark:shadow-black/40 transition-colors disabled:opacity-70 cursor-pointer min-h-[50px]"
+            className="mt-6 w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-full bg-[#3F1C16] hover:bg-[#53261E] dark:bg-[#F7F2EC] dark:hover:bg-white text-[#F8F6F1] dark:text-[#171211] font-semibold text-sm sm:text-base shadow-[0_14px_32px_-12px_rgba(63, 28, 22,0.35)] dark:shadow-black/40 transition-colors disabled:opacity-70 cursor-pointer min-h-[50px]"
           >
             {signingIn ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -605,12 +590,12 @@ export function LandingScreen() {
           </motion.button>
 
           {error && (
-            <div className="mt-4 w-full rounded-2xl bg-[#FDF1EC] dark:bg-[#D96B52]/15 border border-[#D96B52]/30 px-4 py-3 text-xs text-[#B8543B] dark:text-[#F09A84] text-left">
+            <div className="mt-4 w-full rounded-2xl bg-[#F9EBEB] dark:bg-[#B63E42]/15 border border-[#B63E42]/30 px-4 py-3 text-xs text-[#9C3236] dark:text-[#F2A0A3] text-left">
               {error}
             </div>
           )}
 
-          <p className="mt-4 text-xs text-[#78716C] dark:text-[#A8A29E]">
+          <p className="mt-4 text-xs text-[#846A63] dark:text-[#A9978E]">
             Free forever · Private cloud sync
           </p>
         </div>
